@@ -1252,6 +1252,20 @@
   .confirm-pending-bar.warn{ background:#fff4e5; color:#8a5a00; border-color:#f0c070; }
   .confirm-pending-bar.done{ background:#e8f5ee; color:var(--ok); border:1px solid #b9dcc8; }
   .confirm-pending-bar:empty{ display:none; }
+  .night-notice{ margin:0 0 12px; padding:14px 16px; border-radius:12px; background:linear-gradient(135deg,#1b2559,#2e3f8f); color:#fff; box-shadow:0 4px 14px rgba(27,37,89,.35); line-height:1.5; }
+  .night-notice .nn-row{ display:flex; align-items:center; gap:12px; }
+  .night-notice .nn-icon{ font-size:34px; line-height:1; flex:none; }
+  .night-notice .nn-main{ flex:1; min-width:0; }
+  .night-notice .nn-title{ font-size:17px; font-weight:800; margin-bottom:2px; }
+  .night-notice .nn-date-line{ font-size:19px; font-weight:700; }
+  .night-notice .nn-date{ display:inline-block; margin-left:4px; padding:2px 12px; border-radius:8px; background:#ffd54f; color:#1b2559; font-size:24px; font-weight:900; letter-spacing:.5px; }
+  .night-notice .nn-sub{ margin-top:4px; font-size:14px; opacity:.92; }
+  .night-notice .nn-sub b{ color:#ffd54f; }
+  .night-notice.warn{ background:linear-gradient(135deg,#b71c1c,#e53935); box-shadow:0 4px 16px rgba(198,40,40,.45); animation:nnPulse 1.6s ease-in-out infinite; }
+  .night-notice.warn .nn-date{ background:#fff; color:#b71c1c; }
+  @keyframes nnPulse{ 0%,100%{ box-shadow:0 4px 16px rgba(198,40,40,.45);} 50%{ box-shadow:0 0 0 6px rgba(229,57,53,.25);} }
+  .night-switch-btn{ display:block; width:100%; margin-top:12px; padding:10px 14px; border:0; border-radius:8px; background:#fff; color:#b71c1c; font-size:17px; font-weight:800; cursor:pointer; }
+  @media (max-width:520px){ .night-notice .nn-date{ font-size:21px; } .night-notice .nn-date-line{ font-size:17px; } .night-notice .nn-icon{ font-size:28px; } }
   .area-pills-bar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0 12px; }
   .area-pills-bar .lbl{ font-size:13px; font-weight:700; color:var(--muted); }
   .area-pills-bar button{
@@ -2211,6 +2225,7 @@
       <div class="past-window-note" id="pastWindowNote" style="display:none;"></div>
       <div class="schedule-hint-bar" id="scheduleHintBar" style="display:none;"></div>
 
+      <div class="night-notice" id="nightNotice" style="display:none;"></div>
       <div class="area-pills-bar" id="areaPillsBar" style="display:none;"></div>
       <div class="fridge-cards" id="fridgeCards"></div>
 
@@ -3354,7 +3369,7 @@ const SITES = {
     shifts: [
       {key:"am", label:"上午時段（7:00～10:00）"},
       {key:"pm", label:"下午時段（12:00～15:00）"},
-      {key:"night", label:"大夜時段（23:00～24:00）"}
+      {key:"night", label:"大夜時段（23:00～02:00）"}
     ]
   },
   "虎尾院區": {
@@ -4870,7 +4885,42 @@ function dailyIncompleteMessage(c){
   return '';
 }
 
+/* ===== 大夜時間提醒：選到跨午夜的大夜時，提醒這筆記在哪一天；凌晨選錯日期時警告並可一鍵切換 ===== */
+function updateNightNotice(){
+  const box = document.getElementById('nightNotice');
+  if(!box) return;
+  const site = SITES[siteSelect.value];
+  const sh = site ? site.shifts.find(x => x.key === shiftSelect.value) : null;
+  const t = sh ? parseShiftTimes(sh.label) : null;
+  if(!t || !t.overnight || !dateSelectEl.value || !isDailyViewActive()){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  const range = (sh.label.match(/（(.*?)）/) || [,''])[1];
+  const fmt = ds => { const [y,m,d] = ds.split('-').map(Number); const w = '日一二三四五六'[new Date(y, m-1, d).getDay()]; return `${m}/${d}（${w}）`; };
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const today = todayDateValue();
+  const early = nowMin + 1440 <= t.endMin + 60; // 凌晨（大夜結束後 1 小時內）
+  if(early && dateSelectEl.value === today){
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    const ys = `${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`;
+    box.className = 'night-notice warn';
+    box.innerHTML = `<div class="nn-row"><span class="nn-icon">⚠️</span><div class="nn-main">
+        <div class="nn-title">日期選錯了！現在是凌晨 ${hhmm}</div>
+        <div class="nn-date-line">大夜應登記在 <span class="nn-date">${fmt(ys)}</span></div>
+        <div class="nn-sub">目前選的是今天 ${fmt(today)}，今天的大夜要到今晚才開始</div></div></div>
+      <button type="button" class="night-switch-btn">👉 切換到 ${fmt(ys)} 大夜</button>`;
+    box.querySelector('button').onclick = ()=>{ dateSelectEl.value = ys; dateSelectEl.dispatchEvent(new Event('change')); };
+  } else {
+    box.className = 'night-notice';
+    box.innerHTML = `<div class="nn-row"><span class="nn-icon">🌙</span><div class="nn-main">
+        <div class="nn-date-line">這筆大夜登記在 <span class="nn-date">${fmt(dateSelectEl.value)}</span></div>
+        <div class="nn-sub">大夜時段 ${range}｜凌晨 00:00 以後量的溫度，也記在<b>前一天</b></div></div></div>`;
+  }
+  box.style.display = '';
+}
+
 function updateConfirmState(){
+  try{ updateNightNotice(); }catch(e){}
   const btn = document.getElementById('confirmDailyBtn');
   const bar = document.getElementById('confirmPendingBar');
   if(!btn || !bar || !fridgeCardsEl) return;
@@ -4909,6 +4959,11 @@ function updateConfirmState(){
   }
   const areaNow = currentDailyArea();
   btn.textContent = areaNow ? `✓ 確認登記（${areaNow} 全部冰箱）` : '✓ 確認本次登記';
+  try{
+    const _sh = (SITES[siteSelect.value]||{shifts:[]}).shifts.find(x => x.key === shiftSelect.value);
+    const _t = _sh ? parseShiftTimes(_sh.label) : null;
+    if(_t && _t.overnight && dateSelectEl.value){ const [, m, d] = dateSelectEl.value.split('-').map(Number); btn.textContent += `　🌙 ${m}/${d} 大夜`; }
+  }catch(e){}
   if(msg){
     btn.style.display = 'none';
     bar.className = 'confirm-pending-bar' + (dirty ? ' warn' : '');
