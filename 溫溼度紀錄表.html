@@ -1199,7 +1199,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-11-25</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-02b</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1900,30 +1900,49 @@ function loadData(ym) {
 let checkerData = {};
 let supervisorData = {}; // { 'YYYY-MM': { area: { name, id, time, comment } } }
 
-function supervisorKey(ym) { return 'supervisor_' + currentArea + '_' + ym; }
+// 月底核定是「整個院區一次」：一律存在院區的主地點（第一個地點）底下，院區內每個地點都看同一份。
+// （舊版會存在當時畫面上的地點，所以讀取時若主地點沒有，也會找同院區其他地點的舊紀錄。）
+function supervisorMainArea() {
+  const campus = currentArea.split('_')[0];
+  const first = (CAMPUS_DEPTS[campus] || [])[0];
+  return first ? campus + '_' + first.key : currentArea;
+}
+function supervisorKey(ym) { return 'supervisor_' + supervisorMainArea() + '_' + ym; }
 function saveSupervisor() {
+  const main = supervisorMainArea();
+  const rec = supervisorData[currentMonth] && supervisorData[currentMonth][main];
   try {
-    const k = supervisorKey(currentMonth);
-    if(supervisorData[currentMonth] && supervisorData[currentMonth][currentArea]) {
-      try { LS.setItem(k, JSON.stringify(supervisorData[currentMonth][currentArea])); } catch(e) {}
+    if(rec) {
+      LS.setItem(supervisorKey(currentMonth), JSON.stringify(rec));
     } else {
-      try { LS.removeItem(k); } catch(e) {}
+      // 重新核定：清掉主地點與同院區所有地點的核定紀錄（含舊版存在其他地點的）
+      const campus = main.split('_')[0];
+      (CAMPUS_DEPTS[campus] || []).forEach(d => {
+        const k = 'supervisor_' + campus + '_' + d.key + '_' + currentMonth;
+        try { if(LS.getItem(k)) LS.removeItem(k); } catch(e) {}
+      });
     }
   } catch(e) {}
 }
 function loadSupervisor(ym) {
+  const main = supervisorMainArea();
+  if(!supervisorData[ym]) supervisorData[ym] = {};
+  let rec = null;
   try {
-    let d2 = null; try { d2 = LS.getItem(supervisorKey(ym)); } catch(e) {}
-    const d = d2;
-    if(!supervisorData[ym]) supervisorData[ym] = {};
-    supervisorData[ym][currentArea] = d ? JSON.parse(d) : null;
-  } catch(e) {
-    if(!supervisorData[ym]) supervisorData[ym] = {};
-    supervisorData[ym][currentArea] = null;
-  }
+    const raw = LS.getItem('supervisor_' + main + '_' + ym);
+    if(raw) rec = JSON.parse(raw);
+    if(!rec) {
+      const campus = main.split('_')[0];
+      for(const d of (CAMPUS_DEPTS[campus] || [])) {
+        const r2 = LS.getItem('supervisor_' + campus + '_' + d.key + '_' + ym);
+        if(r2) { rec = JSON.parse(r2); break; }
+      }
+    }
+  } catch(e) { rec = null; }
+  supervisorData[ym][main] = rec;
 }
 function getSupervisor() {
-  return (supervisorData[currentMonth] && supervisorData[currentMonth][currentArea]) || null;
+  return (supervisorData[currentMonth] && supervisorData[currentMonth][supervisorMainArea()]) || null;
 }
 function renderSupervisor() {
   const section = document.getElementById('supervisorSection');
@@ -2105,7 +2124,7 @@ function signSupervisor() {
     // 手機照片常有 3–5MB，超過雲端單筆 1MB 的上限會存不進去；先壓縮成約 100KB 的 JPEG 再存
     compressImage(file).then(photo => {
       if(!supervisorData[currentMonth]) supervisorData[currentMonth] = {};
-      supervisorData[currentMonth][currentArea] = {
+      supervisorData[currentMonth][supervisorMainArea()] = {
         name: currentUser.name, id: currentUser.id, time: dateStr, comment, photo
       };
       saveSupervisor();
@@ -2136,7 +2155,7 @@ function clearSupervisor() {
     return;
   }
   if(!supervisorData[currentMonth]) return;
-  supervisorData[currentMonth][currentArea] = null;
+  supervisorData[currentMonth][supervisorMainArea()] = null;
   saveSupervisor();
   renderSupervisor();
   showToast('核定已清除' + (isAdmin(currentUser?.id) && !isSupervisor(currentUser?.id) ? '（由管理人解鎖）' : ''), 'warn');
@@ -2201,6 +2220,67 @@ function signChecker(week, areaKey) {
   loadData(currentMonth);
   renderTable();
   showToast(`第 ${week} 週已由 ${signedName} 完成檢核`, 'success');
+  notifySupervisorIfAllChecked(areaKey.split('_')[0], currentMonth); // 背景執行，不影響簽核
+}
+
+// ══════════ 週檢核全部完成 → 自動寄信通知組長 ══════════
+// 寄信由管理者自己 Google 帳號的 Apps Script 處理；收件人與副本寫在 Apps Script 裡（不在這個公開網頁上），
+// 網頁只傳「院區、月份、待處理數量」，Apps Script 只會寄給該院區組長，且每個院區每月只寄一次。
+const MAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzSL7snp4e4ITvfBIJWFputDhJo52Be67FebZDjJ5SMwpLKvajZlsAiPJNeR4zIq7TL/exec';
+const MAIL_LOG_DOC = 'config_mail_log';
+function campusMonthCheckStatus(campus, ym) {
+  const days = daysInMonth(ym);
+  const weeks = Math.ceil(days / 7);
+  let missingSlots = 0, unconfirmedAbn = 0, weeksNeeded = 0, weeksDone = 0;
+  deptsForMonth(campus, ym).forEach(dept => {
+    const area = campus + '_' + dept.key;
+    let log = {}, ck = {};
+    try { log = JSON.parse(LS.getItem('templog_' + area + '_' + ym) || '{}'); } catch(e) {}
+    try { ck = JSON.parse(LS.getItem('checker_' + area + '_' + ym) || '{}'); } catch(e) {}
+    const range = deptRange(dept, ym);
+    if(range) for(let d = range.from; d <= range.to; d++) {
+      if(isOffDay(campus, ym, d)) continue;
+      if(!log[d]?.AM?.signedBy) missingSlots++;
+      if(!log[d]?.PM?.signedBy) missingSlots++;
+    }
+    Object.keys(log).forEach(d => ['AM','PM'].forEach(s => {
+      const e = log[d]?.[s]; if(!e) return;
+      const abn = (e.temp && parseFloat(e.temp) > 25) || (e.maxTemp && parseFloat(e.maxTemp) > 25) || (e.humid && parseFloat(e.humid) >= 66);
+      if(abn && !e.confirmedBy) unconfirmedAbn++;
+    }));
+    for(let w = 1; w <= weeks; w++) {
+      const ws = (w - 1) * 7 + 1, we = Math.min(w * 7, days);
+      if(!range || we < range.from || ws > range.to) continue;
+      weeksNeeded++;
+      if(ck[w]) weeksDone++;
+    }
+  });
+  const now = new Date();
+  const nowYm = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  return { allChecked: weeksNeeded > 0 && weeksDone === weeksNeeded, monthEnded: ym < nowYm, missingSlots, unconfirmedAbn };
+}
+async function notifySupervisorIfAllChecked(campus, ym) {
+  if(!MAIL_WEBHOOK_URL) return;
+  try {
+    const st = campusMonthCheckStatus(campus, ym);
+    if(!st.allChecked) return;
+    const logDoc = (await window._templogGet(MAIL_LOG_DOC)) || {};
+    const key = campus + '_' + ym;
+    if(logDoc[key]) return; // 這個院區這個月已通知過
+    const resp = await fetch(MAIL_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ campus, ym, missingSlots: st.missingSlots, unconfirmedAbn: st.unconfirmedAbn,
+        monthEnded: st.monthEnded, checker: currentUser ? currentUser.name : '', link: location.origin + location.pathname })
+    });
+    let result = {};
+    try { result = await resp.json(); } catch(e) {}
+    if(!result.ok) throw new Error('寄信程式回覆失敗：' + JSON.stringify(result));
+    await window._templogMerge(MAIL_LOG_DOC, { [key]: { sentAt: new Date().toISOString(), by: currentUser ? currentUser.id : '' } });
+    showToast(`已寄信通知${CAMPUS_LABEL[campus]}組長進行月底核定`, 'success');
+  } catch(e) {
+    console.error('通知組長的信件寄送失敗（不影響週檢核）：', e);
+  }
 }
 function clearChecker(week, areaKey) {
   const savedArea = currentArea;
@@ -2217,7 +2297,7 @@ function clearChecker(week, areaKey) {
   const svCampus = currentArea.split('_')[0];
   const svFirstDept = (CAMPUS_DEPTS[svCampus] || [])[0];
   let monthSigned = false;
-  try { monthSigned = !!(svFirstDept && LS.getItem('supervisor_' + svCampus + '_' + svFirstDept.key + '_' + currentMonth)); } catch(e) {}
+  try { monthSigned = (CAMPUS_DEPTS[svCampus] || []).some(dp => !!LS.getItem('supervisor_' + svCampus + '_' + dp.key + '_' + currentMonth)); } catch(e) {}
   if(monthSigned) {
     currentArea = savedArea;
     loadData(currentMonth);
