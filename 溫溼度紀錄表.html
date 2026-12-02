@@ -1199,7 +1199,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-02b</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-02c</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1294,6 +1294,29 @@
         <button class="adm-btn ghost" onclick="adminDeptReset()">復原未儲存的修改</button>
         <span id="admDeptDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
       </div>
+    </div>
+
+    <!-- Email 通知設定 -->
+    <div class="adm-section">
+      <h3>📧 Email 通知設定</h3>
+      <div class="adm-desc">週檢核者完成某院區當月最後一週的檢核時，系統會自動寄信通知該院區組長進行月底核定（每院區每月一次）。
+        組長信箱空白時，會依「院區負責人」的組長員編自動帶入（員編＋@ms1.ylh.gov.tw），換組長時不用另外修改。</div>
+      <label class="adm-row" style="gap:6px;margin-bottom:8px;font-size:13px;font-weight:700;color:var(--gray-700)">
+        <input type="checkbox" id="admMailEnabled"> 啟用自動寄信通知
+      </label>
+      <div class="adm-row" style="margin-bottom:8px">
+        <span style="font-size:13px;font-weight:700;color:var(--gray-700);width:84px">寄信程式網址</span>
+        <input class="adm-input" id="admMailWebhook" style="flex:1 1 260px" placeholder="https://script.google.com/macros/s/…/exec">
+      </div>
+      <div class="adm-row" style="margin-bottom:10px">
+        <span style="font-size:13px;font-weight:700;color:var(--gray-700);width:84px">副本</span>
+        <input class="adm-input" id="admMailCc" style="flex:1 1 260px" placeholder="空白＝寄給寄信程式的擁有者">
+      </div>
+      <div id="admMailRows"></div>
+      <div class="adm-row" style="margin-top:10px">
+        <button class="adm-btn" onclick="adminSaveMail()">儲存 Email 設定</button>
+      </div>
+      <div class="adm-desc" style="margin-top:8px;margin-bottom:0">寄信程式只接受 @ms1.ylh.gov.tw 的收件人；副本另可寄給寄信程式的擁有者。</div>
     </div>
 
     <!-- 資料備份 -->
@@ -2226,8 +2249,29 @@ function signChecker(week, areaKey) {
 // ══════════ 週檢核全部完成 → 自動寄信通知組長 ══════════
 // 寄信由管理者自己 Google 帳號的 Apps Script 處理；收件人與副本寫在 Apps Script 裡（不在這個公開網頁上），
 // 網頁只傳「院區、月份、待處理數量」，Apps Script 只會寄給該院區組長，且每個院區每月只寄一次。
+// 寄信設定（管理員在「系統管理 → Email 通知設定」修改，存在雲端 config_mail）：
+//  webhook：寄信程式網址；cc：副本（空白＝寄信程式的擁有者）；to：各院區組長信箱（空白＝依「院區負責人」的組長員編自動帶入）
 const MAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzSL7snp4e4ITvfBIJWFputDhJo52Be67FebZDjJ5SMwpLKvajZlsAiPJNeR4zIq7TL/exec';
 const MAIL_LOG_DOC = 'config_mail_log';
+const MAIL_CFG_DOC = 'config_mail';
+const MAIL_DOMAIN = '@ms1.ylh.gov.tw';
+function defaultSupervisorEmail(campus) {
+  const r = CAMPUS_ROLES[campus];
+  return r && r.supervisorId ? r.supervisorId + MAIL_DOMAIN : '';
+}
+function mailRecipient(cfg, campus) {
+  const o = cfg && cfg.to && cfg.to[campus] ? String(cfg.to[campus]).trim() : '';
+  return o || defaultSupervisorEmail(campus);
+}
+async function postMail(cfg, payload) {
+  const url = (cfg && cfg.webhook) || MAIL_WEBHOOK_URL;
+  if(!url) throw new Error('尚未設定寄信程式網址');
+  const resp = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+  let result = {};
+  try { result = await resp.json(); } catch(e) {}
+  if(!result.ok) throw new Error(result.error || '寄信程式沒有回應');
+  return result;
+}
 function campusMonthCheckStatus(campus, ym) {
   const days = daysInMonth(ym);
   const weeks = Math.ceil(days / 7);
@@ -2260,22 +2304,17 @@ function campusMonthCheckStatus(campus, ym) {
   return { allChecked: weeksNeeded > 0 && weeksDone === weeksNeeded, monthEnded: ym < nowYm, missingSlots, unconfirmedAbn };
 }
 async function notifySupervisorIfAllChecked(campus, ym) {
-  if(!MAIL_WEBHOOK_URL) return;
   try {
+    const cfg = (await window._templogGet(MAIL_CFG_DOC)) || {};
+    if(cfg.enabled === false) return;
     const st = campusMonthCheckStatus(campus, ym);
     if(!st.allChecked) return;
     const logDoc = (await window._templogGet(MAIL_LOG_DOC)) || {};
     const key = campus + '_' + ym;
     if(logDoc[key]) return; // 這個院區這個月已通知過
-    const resp = await fetch(MAIL_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ campus, ym, missingSlots: st.missingSlots, unconfirmedAbn: st.unconfirmedAbn,
-        monthEnded: st.monthEnded, checker: currentUser ? currentUser.name : '', link: location.origin + location.pathname })
-    });
-    let result = {};
-    try { result = await resp.json(); } catch(e) {}
-    if(!result.ok) throw new Error('寄信程式回覆失敗：' + JSON.stringify(result));
+    const roles = CAMPUS_ROLES[campus] || {};
+    await postMail(cfg, { campus, ym, to: mailRecipient(cfg, campus), toName: roles.supervisorName || '', cc: cfg.cc || '',
+      missingSlots: st.missingSlots, unconfirmedAbn: st.unconfirmedAbn, checker: currentUser ? currentUser.name : '' });
     await window._templogMerge(MAIL_LOG_DOC, { [key]: { sentAt: new Date().toISOString(), by: currentUser ? currentUser.id : '' } });
     showToast(`已寄信通知${CAMPUS_LABEL[campus]}組長進行月底核定`, 'success');
   } catch(e) {
@@ -4864,6 +4903,7 @@ function closeAdminPage() {
 function renderAdminPage() {
   if(!document.getElementById('adminPage').classList.contains('active')) return;
   renderAdminBackups();
+  renderAdminMail();
   renderAdminRoles();
   renderAdminDepts();
   renderAdminChips();
@@ -5196,6 +5236,66 @@ function adminDeptSave() {
   }).then(applyDeptConfig), '地點設定已儲存',
     `修改登記地點設定（${when}生效）：${summary.join('；')}`)
   .then(ok => { if(ok) { deptDraftReset(eff); renderAdminDepts(); } });
+}
+
+// ── Email 通知設定 ──
+async function renderAdminMail() {
+  const rows = document.getElementById('admMailRows');
+  if(!rows) return;
+  let cfg = {};
+  try { cfg = (await window._templogGet(MAIL_CFG_DOC)) || {}; } catch(e) {}
+  document.getElementById('admMailEnabled').checked = cfg.enabled !== false;
+  document.getElementById('admMailWebhook').value = cfg.webhook || MAIL_WEBHOOK_URL;
+  document.getElementById('admMailCc').value = cfg.cc || '';
+  let log = {};
+  try { log = (await window._templogGet(MAIL_LOG_DOC)) || {}; } catch(e) {}
+  rows.innerHTML = ['douliu','huwei','store'].map(c => {
+    const r = CAMPUS_ROLES[c] || {};
+    const custom = cfg.to && cfg.to[c] ? cfg.to[c] : '';
+    const sent = Object.keys(log).filter(k => k.startsWith(c + '_')).sort().pop();
+    return `<div style="border:1px solid var(--gray-200);border-radius:10px;padding:8px 12px;margin-bottom:8px">
+      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:6px">${CAMPUS_LABEL_FULL[c]}　組長：${escHtml(r.supervisorName || '—')}（${escHtml(r.supervisorId || '')}）</div>
+      <div class="adm-row">
+        <input class="adm-input" id="admMailTo_${c}" value="${escHtml(custom)}" placeholder="${escHtml(defaultSupervisorEmail(c))}（自動）" style="flex:1 1 220px">
+        <button class="adm-btn ghost small" onclick="adminTestMail('${c}')">寄測試信</button>
+      </div>
+      ${sent ? `<div class="adm-desc" style="margin:6px 0 0">最近一次通知：${sent.split('_')[1]} 月份（${(log[sent].sentAt || '').slice(0,10)}）</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function validMail(s) { return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(s); }
+function adminSaveMail() {
+  const webhook = document.getElementById('admMailWebhook').value.trim();
+  const cc = document.getElementById('admMailCc').value.trim();
+  const enabled = document.getElementById('admMailEnabled').checked;
+  if(webhook && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(webhook)) { showToast('寄信程式網址格式不正確', 'warn'); return; }
+  if(cc && !cc.split(',').every(x => validMail(x.trim()))) { showToast('副本信箱格式不正確', 'warn'); return; }
+  const to = {};
+  for(const c of ['douliu','huwei','store']) {
+    const v = document.getElementById('admMailTo_' + c).value.trim();
+    if(v && !validMail(v)) { showToast(`${CAMPUS_LABEL[c]}組長信箱格式不正確`, 'warn'); return; }
+    if(v) to[c] = v;
+  }
+  adminRun(() => adminMutate(MAIL_CFG_DOC, () => ({}), d => {
+    d.enabled = enabled; d.webhook = webhook || MAIL_WEBHOOK_URL; d.cc = cc; d.to = to;
+  }), 'Email 設定已儲存', `修改 Email 通知設定（${enabled ? '啟用' : '停用'}）`);
+}
+async function adminTestMail(c) {
+  if(!adminGuard()) return;
+  const cfg = {
+    webhook: document.getElementById('admMailWebhook').value.trim() || MAIL_WEBHOOK_URL,
+    cc: document.getElementById('admMailCc').value.trim(),
+    to: { [c]: document.getElementById('admMailTo_' + c).value.trim() },
+  };
+  const to = mailRecipient(cfg, c);
+  if(!confirm(`要寄一封測試信給 ${to}${cfg.cc ? '，副本 ' + cfg.cc : '（副本給寄信程式擁有者）'} 嗎？`)) return;
+  try {
+    await postMail(cfg, { test: true, campus: c, to, toName: (CAMPUS_ROLES[c] || {}).supervisorName || '', cc: cfg.cc });
+    showToast(`測試信已寄出給 ${to}`, 'success');
+    adminLog(`寄送 Email 測試信（${CAMPUS_LABEL[c]}：${to}）`);
+  } catch(e) {
+    showToast('寄送失敗：' + e.message, 'error');
+  }
 }
 
 // ── 資料備份與還原 ──
