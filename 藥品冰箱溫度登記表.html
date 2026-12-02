@@ -2110,6 +2110,22 @@
       </section>
 
       <section class="admin-card">
+        <h3 class="admin-card-title"><span class="admin-card-icon i-role">📧</span>月底檢核完成通知信</h3>
+        <p class="admin-card-desc">週檢核者完成<b>當月最後一次週檢核</b>（該月每一週都已檢核）時，系統會自動寄信通知該院區組長上線做月底核定，並寄副本給設定寄信程式的 Gmail。每個院區每個月只寄一次。</p>
+        <div class="role-sub-title">寄信程式網址（Google Apps Script）</div>
+        <div class="admin-form-row">
+          <input type="url" class="admin-input grow" id="mailUrlInput" placeholder="https://script.google.com/macros/s/……/exec" autocomplete="off">
+        </div>
+        <div class="role-sub-title" style="margin-top:12px;">各院區收件組長</div>
+        <div class="role-edit-list" id="mailToList"></div>
+        <div class="admin-form-row" style="margin-top:12px;">
+          <button type="button" class="admin-primary-btn" id="mailSaveBtn">儲存通知設定</button>
+          <button type="button" class="admin-ghost-btn" id="mailTestBtn">寄測試信（只寄給 Gmail 本人）</button>
+        </div>
+        <div class="admin-form-hint" id="mailHint"></div>
+      </section>
+
+      <section class="admin-card">
         <h3 class="admin-card-title"><span class="admin-card-icon i-fridge">🧊</span>冰箱設定</h3>
         <p class="admin-card-desc">設定每個院區要登記哪些冰箱、以及顯示順序。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。勾選「曲線圖」的冰箱（例如疫苗冰箱、試驗用藥冰箱），在「本月」總覽會另外顯示溫度曲線圖與週檢核印章。<br>「冰箱位置」可設定樓層或區域（例如 1F、B1），每台冰箱選一個位置；登記時先點位置，只會顯示那個位置的冰箱，各位置分開確認登記。</p>
         <div class="admin-site-filter" id="fridgeSiteTabs"></div>
@@ -5449,6 +5465,72 @@ function isWeekComplete(site, shiftDatas, startDay, endDay, siteName, ym, onlyFr
 }
 
 // 執行週檢核（本月總覽表格的「檢核確認」和曲線圖的「蓋章」共用同一筆資料）
+/* ===================== 月底檢核完成通知信（Google Apps Script 代寄） ===================== */
+const MAIL_CFG_KEY = 'temp-log-mail-config';
+const MAIL_DOMAIN = '@ms1.ylh.gov.tw';
+const MAIL_SECRET = 'ylh-fridge-notify-2026';
+let _mailCfg = null;
+async function loadMailCfg(force){
+  if(_mailCfg && !force) return _mailCfg;
+  let cfg = { url:'', to:{} };
+  try{
+    if(typeof hasStorage === 'function' && hasStorage()){
+      const r = await window.storage.get(MAIL_CFG_KEY, true);
+      if(r && r.value){ const v = JSON.parse(r.value); if(v && typeof v === 'object') cfg = { url:String(v.url||''), to:(v.to && typeof v.to === 'object') ? v.to : {} }; }
+    }
+  }catch(e){ if(!String(e).includes('not found')) console.warn('讀取通知信設定失敗：', e); }
+  _mailCfg = cfg;
+  return cfg;
+}
+// 收件人：管理員有另外填就用填的，否則用「組長員工編號 + 院內信箱網域」
+function mailToForSite(siteName, cfg){
+  const custom = cfg && cfg.to && cfg.to[siteName];
+  if(custom) return String(custom).trim();
+  const id = SITE_TEAM_LEAD_ID[siteName];
+  return id ? id + MAIL_DOMAIN : '';
+}
+async function postMail(url, payload){
+  const body = JSON.stringify(Object.assign({ key: MAIL_SECRET }, payload));
+  try{
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body });
+    const t = await r.text();
+    try{ return JSON.parse(t); }catch(e){ return { status: r.ok ? 'ok' : 'error', raw: t.slice(0,200) }; }
+  }catch(err){
+    // 有些瀏覽器讀不到回覆內容：改用不讀回覆的方式送出（信仍會寄出）
+    await fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body });
+    return { status:'sent-unconfirmed' };
+  }
+}
+function monthAllWeeksChecked(ym, checkers){
+  const blocks = Math.ceil(daysInMonth(ym) / 7);
+  for(let i = 0; i < blocks; i++){ if(!(checkers[i] && checkers[i].name)) return false; }
+  return true;
+}
+async function notifyLeadIfMonthDone(siteName, ym, checkers){
+  try{
+    if(!monthAllWeeksChecked(ym, checkers)) return;
+    const cfg = await loadMailCfg(true);
+    if(!cfg.url) return;
+    const to = mailToForSite(siteName, cfg);
+    if(!to) return;
+    const [y, m] = ym.split('-').map(Number);
+    const last = checkers.filter(Boolean).slice(-1)[0] || {};
+    const res = await postMail(cfg.url, {
+      type:'monthDone', site: siteName, ym, rocLabel: `${y - 1911}年${m}月`,
+      to, leadName: getSiteTeamLeadName(siteName) || '',
+      checker: last.name || (currentUser && currentUser.name) || '',
+      appUrl: location.href.split('#')[0].split('?')[0]
+    });
+    if(res && (res.status === 'ok' || res.status === 'sent-unconfirmed')){
+      showSuccessToast(`📧 本月週檢核已全部完成，已寄信通知組長 ${getSiteTeamLeadName(siteName) || ''}`, 3500);
+    }else if(res && res.status === 'dup'){
+      // 這個月已經通知過了，不再重寄
+    }else{
+      console.warn('通知信寄送結果：', res);
+    }
+  }catch(e){ console.warn('通知信寄送失敗：', e); }
+}
+
 async function doWeeklyCheck(siteName, ym, blockIndex){
   const id = SITE_DEFAULT_CHECKER_ID[siteName];
   if(!id || !currentUser || currentUser.id !== id) throw new Error('not designated checker');
@@ -5461,6 +5543,7 @@ async function doWeeklyCheck(siteName, ym, blockIndex){
   };
   await setSiteCheckers(siteName, ym, latest);
   setStatus('週檢核已確認');
+  notifyLeadIfMonthDone(siteName, ym, latest); // 不等寄信結果，避免畫面卡住
 }
 
 const _monthAreaBySite = {};
@@ -7014,9 +7097,72 @@ async function deleteStaff(id, site){
   await persistAdminChange(`已刪除 ${p.name}`);
 }
 
+async function renderMailCard(){
+  const list = document.getElementById('mailToList');
+  if(!list) return;
+  const cfg = await loadMailCfg(true);
+  document.getElementById('mailUrlInput').value = cfg.url || '';
+  list.innerHTML = '';
+  Object.keys(SITES).forEach(site=>{
+    const row = document.createElement('div');
+    row.className = 'role-edit-row';
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;';
+    const lab = document.createElement('div');
+    lab.style.cssText = 'flex:0 0 190px;font-weight:700;';
+    lab.textContent = `${site}　組長 ${getSiteTeamLeadName(site) || '（未設定）'}`;
+    const inp = document.createElement('input');
+    inp.type = 'email'; inp.className = 'admin-input grow'; inp.dataset.site = site;
+    inp.style.flex = '1 1 240px';
+    const def = SITE_TEAM_LEAD_ID[site] ? SITE_TEAM_LEAD_ID[site] + MAIL_DOMAIN : '';
+    inp.dataset.def = def;
+    inp.placeholder = '請輸入 email';
+    inp.value = (cfg.to && cfg.to[site]) || def;
+    row.appendChild(lab); row.appendChild(inp);
+    list.appendChild(row);
+  });
+  const hint = document.getElementById('mailHint');
+  hint.textContent = cfg.url ? '✓ 已設定寄信程式。預設收件信箱是「組長員工編號' + MAIL_DOMAIN + '」，組長換人時會自動跟著換。' : '尚未設定寄信程式網址，目前不會寄送通知信。';
+}
+async function saveMailCfg(){
+  const hint = document.getElementById('mailHint');
+  const url = document.getElementById('mailUrlInput').value.trim();
+  if(url && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){
+    hint.textContent = '⚠ 網址格式不對，應該是 https://script.google.com/macros/s/……/exec';
+    return;
+  }
+  const to = {};
+  let bad = '';
+  document.querySelectorAll('#mailToList input[data-site]').forEach(inp=>{
+    const v = inp.value.trim();
+    if(!v || v.toLowerCase() === (inp.dataset.def || '').toLowerCase()) return; // 跟預設一樣就不另外存，組長換人時會自動跟著換
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) bad = inp.dataset.site;
+    to[inp.dataset.site] = v;
+  });
+  if(bad){ hint.textContent = `⚠ ${bad} 的 email 格式不對`; return; }
+  try{
+    await storageSetWithRetry(MAIL_CFG_KEY, JSON.stringify({ url, to, updatedAt:new Date().toISOString(), updatedBy: currentUser ? currentUser.id : '' }));
+    _mailCfg = null;
+    await renderMailCard();
+    hint.textContent = '✓ 已儲存通知設定。' + (url ? '建議按「寄測試信」確認能收到。' : '');
+  }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
+}
+async function sendTestMail(){
+  const hint = document.getElementById('mailHint');
+  const url = document.getElementById('mailUrlInput').value.trim();
+  if(!url){ hint.textContent = '請先貼上寄信程式網址並儲存。'; return; }
+  hint.textContent = '寄送中…';
+  try{
+    const res = await postMail(url, { type:'test', by: currentUser ? `${currentUser.name}（${currentUser.id}）` : '', appUrl: location.href.split('#')[0].split('?')[0] });
+    if(res.status === 'ok') hint.textContent = '✓ 測試信已寄出，請到設定寄信程式的 Gmail 收件匣查看。';
+    else if(res.status === 'sent-unconfirmed') hint.textContent = '已送出測試信（瀏覽器無法確認結果），請到 Gmail 收件匣查看。';
+    else hint.textContent = '⚠ 寄送失敗：' + (res.status || '') + '。請確認網址正確、部署時「誰可以存取」選「所有人」。';
+  }catch(e){ hint.textContent = '⚠ 無法連到寄信程式，請確認網址是否正確。'; }
+}
+
 function openAdminPanel(){
   if(!isCurrentUserAdmin()) return;
   renderAdminPanel();
+  renderMailCard();
   adminOverlayEl.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -7039,6 +7185,8 @@ document.addEventListener('keydown', e=>{
   if(e.key === 'Escape' && !adminOverlayEl.classList.contains('hidden')) closeAdminPanel();
 });
 document.getElementById('adminAddBtn').addEventListener('click', addAdmin);
+document.getElementById('mailSaveBtn').addEventListener('click', saveMailCfg);
+document.getElementById('mailTestBtn').addEventListener('click', sendTestMail);
 document.getElementById('adminAddInput').addEventListener('input', updateAdminAddHint);
 document.getElementById('adminAddInput').addEventListener('keydown', e=>{ if(e.key === 'Enter') addAdmin(); });
 document.getElementById('staffAddBtn').addEventListener('click', addStaff);
