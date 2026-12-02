@@ -634,6 +634,16 @@
     color:var(--gray-700); font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; }
   .admin-campus-bar button.active { background:var(--teal); border-color:var(--teal); color:white; }
   .admin-campus-bar button.own::after { content:'（本院區）'; font-size:10px; font-weight:400; }
+  .mail-icon { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:#ede9fe; font-size:17px; }
+  .mail-label { font-size:13px; font-weight:800; color:var(--gray-700); margin:6px 0 6px; }
+  .mail-table { border:1px solid var(--gray-200); border-radius:10px; overflow:hidden; }
+  .mail-table .mrow { display:flex; align-items:center; gap:10px; padding:6px 6px 6px 14px; border-bottom:1px solid var(--gray-100); }
+  .mail-table .mrow:last-child { border-bottom:none; }
+  .mail-table .mname { flex:0 0 190px; font-size:14px; font-weight:800; color:var(--gray-900); white-space:nowrap; }
+  .mail-table .adm-input { flex:1; min-width:0; }
+  .adm-btn.mail-save { background:#1e3a5f; }
+  .adm-btn.mail-save:hover { background:#16304f; }
+  @media (max-width: 600px) { .mail-table .mrow { flex-wrap:wrap; } .mail-table .mname { flex:1 1 100%; } }
   .adm-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
   .adm-tab { padding:7px 14px; border-radius:20px; border:1.5px solid var(--gray-200); background:white; color:var(--gray-700);
     font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; }
@@ -1199,7 +1209,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-02c</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-02d</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1296,27 +1306,19 @@
       </div>
     </div>
 
-    <!-- Email 通知設定 -->
+    <!-- 月底檢核完成通知信 -->
     <div class="adm-section">
-      <h3>📧 Email 通知設定</h3>
-      <div class="adm-desc">週檢核者完成某院區當月最後一週的檢核時，系統會自動寄信通知該院區組長進行月底核定（每院區每月一次）。
-        組長信箱空白時，會依「院區負責人」的組長員編自動帶入（員編＋@ms1.ylh.gov.tw），換組長時不用另外修改。</div>
-      <label class="adm-row" style="gap:6px;margin-bottom:8px;font-size:13px;font-weight:700;color:var(--gray-700)">
-        <input type="checkbox" id="admMailEnabled"> 啟用自動寄信通知
-      </label>
-      <div class="adm-row" style="margin-bottom:8px">
-        <span style="font-size:13px;font-weight:700;color:var(--gray-700);width:84px">寄信程式網址</span>
-        <input class="adm-input" id="admMailWebhook" style="flex:1 1 260px" placeholder="https://script.google.com/macros/s/…/exec">
+      <h3 style="display:flex;align-items:center;gap:10px"><span class="mail-icon">📧</span>月底檢核完成通知信</h3>
+      <div class="adm-desc">週檢核者完成<b>當月最後一次週檢核</b>（該月每一週都已檢核）時，系統會自動寄信通知該院區組長上線做月底核定，並寄副本給設定寄信程式的 Gmail。每個院區每月只寄一次。</div>
+      <div class="mail-label">寄信程式網址（Google Apps Script）</div>
+      <input class="adm-input" id="admMailWebhook" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="mail-label" style="margin-top:14px">各院區收件組長</div>
+      <div class="mail-table" id="admMailRows"></div>
+      <div class="adm-row" style="margin-top:14px">
+        <button class="adm-btn mail-save" onclick="adminSaveMail()">儲存通知設定</button>
+        <button class="adm-btn ghost" onclick="adminTestMail()">寄測試信（只寄給 Gmail 本人）</button>
       </div>
-      <div class="adm-row" style="margin-bottom:10px">
-        <span style="font-size:13px;font-weight:700;color:var(--gray-700);width:84px">副本</span>
-        <input class="adm-input" id="admMailCc" style="flex:1 1 260px" placeholder="空白＝寄給寄信程式的擁有者">
-      </div>
-      <div id="admMailRows"></div>
-      <div class="adm-row" style="margin-top:10px">
-        <button class="adm-btn" onclick="adminSaveMail()">儲存 Email 設定</button>
-      </div>
-      <div class="adm-desc" style="margin-top:8px;margin-bottom:0">寄信程式只接受 @ms1.ylh.gov.tw 的收件人；副本另可寄給寄信程式的擁有者。</div>
+      <div class="adm-desc" id="admMailStatus" style="margin:8px 0 0"></div>
     </div>
 
     <!-- 資料備份 -->
@@ -5238,61 +5240,47 @@ function adminDeptSave() {
   .then(ok => { if(ok) { deptDraftReset(eff); renderAdminDepts(); } });
 }
 
-// ── Email 通知設定 ──
+// ── 月底檢核完成通知信 ──
 async function renderAdminMail() {
   const rows = document.getElementById('admMailRows');
   if(!rows) return;
   let cfg = {};
   try { cfg = (await window._templogGet(MAIL_CFG_DOC)) || {}; } catch(e) {}
-  document.getElementById('admMailEnabled').checked = cfg.enabled !== false;
   document.getElementById('admMailWebhook').value = cfg.webhook || MAIL_WEBHOOK_URL;
-  document.getElementById('admMailCc').value = cfg.cc || '';
-  let log = {};
-  try { log = (await window._templogGet(MAIL_LOG_DOC)) || {}; } catch(e) {}
   rows.innerHTML = ['douliu','huwei','store'].map(c => {
     const r = CAMPUS_ROLES[c] || {};
-    const custom = cfg.to && cfg.to[c] ? cfg.to[c] : '';
-    const sent = Object.keys(log).filter(k => k.startsWith(c + '_')).sort().pop();
-    return `<div style="border:1px solid var(--gray-200);border-radius:10px;padding:8px 12px;margin-bottom:8px">
-      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:6px">${CAMPUS_LABEL_FULL[c]}　組長：${escHtml(r.supervisorName || '—')}（${escHtml(r.supervisorId || '')}）</div>
-      <div class="adm-row">
-        <input class="adm-input" id="admMailTo_${c}" value="${escHtml(custom)}" placeholder="${escHtml(defaultSupervisorEmail(c))}（自動）" style="flex:1 1 220px">
-        <button class="adm-btn ghost small" onclick="adminTestMail('${c}')">寄測試信</button>
-      </div>
-      ${sent ? `<div class="adm-desc" style="margin:6px 0 0">最近一次通知：${sent.split('_')[1]} 月份（${(log[sent].sentAt || '').slice(0,10)}）</div>` : ''}
+    return `<div class="mrow">
+      <span class="mname">${CAMPUS_LABEL_FULL[c]}　組長 ${escHtml(r.supervisorName || '—')}</span>
+      <input class="adm-input" id="admMailTo_${c}" value="${escHtml(mailRecipient(cfg, c))}" aria-label="${CAMPUS_LABEL_FULL[c]}組長信箱">
     </div>`;
   }).join('');
+  const url = cfg.webhook || MAIL_WEBHOOK_URL;
+  document.getElementById('admMailStatus').textContent = url
+    ? '✓ 已設定寄信程式。預設收件信箱是「組長員工編號@ms1.ylh.gov.tw」，組長換人時會自動跟著換。'
+    : '尚未設定寄信程式網址。';
 }
 function validMail(s) { return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(s); }
 function adminSaveMail() {
   const webhook = document.getElementById('admMailWebhook').value.trim();
-  const cc = document.getElementById('admMailCc').value.trim();
-  const enabled = document.getElementById('admMailEnabled').checked;
   if(webhook && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(webhook)) { showToast('寄信程式網址格式不正確', 'warn'); return; }
-  if(cc && !cc.split(',').every(x => validMail(x.trim()))) { showToast('副本信箱格式不正確', 'warn'); return; }
   const to = {};
   for(const c of ['douliu','huwei','store']) {
     const v = document.getElementById('admMailTo_' + c).value.trim();
     if(v && !validMail(v)) { showToast(`${CAMPUS_LABEL[c]}組長信箱格式不正確`, 'warn'); return; }
-    if(v) to[c] = v;
+    // 和預設（組長員編信箱）相同就不另外存，之後換組長會自動跟著換
+    if(v && v.toLowerCase() !== defaultSupervisorEmail(c).toLowerCase()) to[c] = v;
   }
   adminRun(() => adminMutate(MAIL_CFG_DOC, () => ({}), d => {
-    d.enabled = enabled; d.webhook = webhook || MAIL_WEBHOOK_URL; d.cc = cc; d.to = to;
-  }), 'Email 設定已儲存', `修改 Email 通知設定（${enabled ? '啟用' : '停用'}）`);
+    d.enabled = true; d.webhook = webhook || MAIL_WEBHOOK_URL; d.to = to; d.cc = '';
+  }), '通知設定已儲存', '修改月底檢核完成通知信設定');
 }
-async function adminTestMail(c) {
+async function adminTestMail() {
   if(!adminGuard()) return;
-  const cfg = {
-    webhook: document.getElementById('admMailWebhook').value.trim() || MAIL_WEBHOOK_URL,
-    cc: document.getElementById('admMailCc').value.trim(),
-    to: { [c]: document.getElementById('admMailTo_' + c).value.trim() },
-  };
-  const to = mailRecipient(cfg, c);
-  if(!confirm(`要寄一封測試信給 ${to}${cfg.cc ? '，副本 ' + cfg.cc : '（副本給寄信程式擁有者）'} 嗎？`)) return;
+  const cfg = { webhook: document.getElementById('admMailWebhook').value.trim() || MAIL_WEBHOOK_URL };
   try {
-    await postMail(cfg, { test: true, campus: c, to, toName: (CAMPUS_ROLES[c] || {}).supervisorName || '', cc: cfg.cc });
-    showToast(`測試信已寄出給 ${to}`, 'success');
-    adminLog(`寄送 Email 測試信（${CAMPUS_LABEL[c]}：${to}）`);
+    await postMail(cfg, { testSelf: true, campus: 'douliu' });
+    showToast('測試信已寄出，請到設定寄信程式的 Gmail 查收', 'success');
+    adminLog('寄送通知信測試信（Gmail 本人）');
   } catch(e) {
     showToast('寄送失敗：' + e.message, 'error');
   }
