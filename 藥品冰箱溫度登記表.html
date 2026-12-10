@@ -1822,6 +1822,14 @@
   .admin-card-icon.i-fridge{ background:#e3f3f6; }
   .admin-card-icon.i-role{ background:#f3ecfa; }
   .admin-card-icon.i-backup{ background:#e8f5ee; }
+  .admin-card-icon.i-pending{ background:#fff4d6; }
+  .admin-card-icon.i-log{ background:#eef1f4; }
+  .admin-card.pending-card{ border-color:#e8c060; background:#fffdf5; }
+  .admin-card.pending-card .new-staff-row:first-of-type{ border-top:none; }
+  .audit-list{ border:1px solid var(--line); border-radius:10px; max-height:360px; overflow-y:auto; font-size:13.5px; }
+  .audit-row{ padding:8px 12px; border-top:1px solid #e6edf2; line-height:1.55; }
+  .audit-row:first-child{ border-top:none; }
+  .audit-row time{ color:var(--muted); margin-right:8px; font-variant-numeric:tabular-nums; }
   .backup-status{ font-size:14px; padding:10px 12px; border-radius:9px; margin-bottom:12px; line-height:1.6; background:#f4f7f9; color:var(--ink); }
   .backup-status.ok{ background:#e8f5ee; color:var(--ok); }
   .backup-status.warn{ background:#fff4e5; color:#8a5a00; }
@@ -2063,8 +2071,14 @@
     <div class="admin-body">
       <div class="admin-storage-note" id="adminStorageNote"></div>
 
+      <section class="admin-card pending-card" id="adminPendingCard" style="display:none;">
+        <h3 class="admin-card-title"><span class="admin-card-icon i-pending">🔔</span>待處理的新進人員</h3>
+        <p class="admin-card-desc">班表系統上有、但還不在本系統員工名單裡的人。按院區名稱把他加入該院區；確定不需要登記冰箱溫度的人（例如其他單位人員）按「忽略」，之後就不會再提醒。</p>
+        <div id="adminPendingList"></div>
+      </section>
+
       <section class="admin-card">
-        <h3 class="admin-card-title"><span class="admin-card-icon i-backup">💾</span>資料備份</h3>
+        <h3 class="admin-card-title"><span class="admin-card-icon i-backup">💾</span>資料備份與還原</h3>
         <p class="admin-card-desc">把雲端上<b>所有院區、所有月份</b>的溫度登記、異常處理、週檢核、疫苗冰箱印章、組長核定（含簽名）和系統設定，下載成一個備份檔。建議<b>每月月底核定完成後備份一次</b>，存到醫院電腦或共用資料夾。</p>
         <div class="backup-status" id="backupStatus">讀取中…</div>
         <div class="admin-form-row">
@@ -2165,6 +2179,12 @@
         <div class="admin-site-filter" id="staffSiteFilter"></div>
         <div class="admin-count" id="staffCountText"></div>
         <div class="staff-list" id="staffList"></div>
+      </section>
+
+      <section class="admin-card">
+        <h3 class="admin-card-title"><span class="admin-card-icon i-log">📝</span>異動紀錄</h3>
+        <p class="admin-card-desc">最近的系統管理異動，記錄是誰在什麼時間做了什麼（顯示最近 50 筆）。</p>
+        <div class="audit-list" id="auditList"><div class="staff-empty">讀取中…</div></div>
       </section>
     </div>
   </div>
@@ -2968,12 +2988,16 @@ async function addIgnoredNewStaffId(id){
 async function detectNewStaff(rosterEntries){
   const banner = document.getElementById('newStaffBanner');
   if(!banner) return;
+  const pendCard = document.getElementById('adminPendingCard');
+  const pendList = document.getElementById('adminPendingList');
+  const hidePend = ()=>{ if(pendCard){ pendCard.style.display = 'none'; } if(pendList) pendList.innerHTML = ''; };
 
   // 權限限制：只有組長或管理員登入時，才顯示這個管理性質的提示卡片，
   // 一般員工或尚未登入的人完全看不到，避免誤點把人指派到錯的院區。
   if(!canManageStaff()){
     banner.style.display = 'none';
     banner.innerHTML = '';
+    hidePend();
     return;
   }
 
@@ -2991,12 +3015,15 @@ async function detectNewStaff(rosterEntries){
   if(unknown.length === 0){
     banner.style.display = 'none';
     banner.innerHTML = '';
+    hidePend();
     return;
   }
 
   const sites = Object.keys(STAFF);
   banner.innerHTML = `<div class="new-staff-banner-title">👤 發現 ${unknown.length} 位班表系統裡有、但本系統名單中沒有的員工，請指派所屬院區：</div>`;
-  unknown.forEach(([id, name])=>{
+  if(pendList) pendList.innerHTML = '';
+  // 同一份清單同時顯示在主畫面提示與「系統管理」最上方
+  [banner, pendList].filter(Boolean).forEach(target => unknown.forEach(([id, name])=>{
     const row = document.createElement('div');
     row.className = 'new-staff-row';
     const nameSpan = document.createElement('span');
@@ -3009,7 +3036,9 @@ async function detectNewStaff(rosterEntries){
       btn.className = 'new-staff-assign-btn';
       btn.textContent = site;
       btn.addEventListener('click', async ()=>{
+        btn.disabled = true;
         await saveExtraStaffEntry(site, name, id);
+        logAdminAction(`新進人員：將 ${name}（${id}）加入${site}`);
         setStatus(`已將 ${name} 加入${site}`);
         if(typeof showSuccessToast === 'function') showSuccessToast(`✅ 已將 ${name} 加入${site}`);
         await detectNewStaff(rosterEntries); // 重新整理清單（這位已指派，會從列表移除）
@@ -3027,6 +3056,7 @@ async function detectNewStaff(rosterEntries){
       ignoreBtn.textContent = '處理中…';
       try{
         await addIgnoredNewStaffId(id);
+        logAdminAction(`新進人員：忽略 ${name}（${id}），之後不再提醒`);
         await detectNewStaff(rosterEntries);
       }catch(err){
         console.warn('忽略失敗：', err);
@@ -3035,9 +3065,10 @@ async function detectNewStaff(rosterEntries){
       }
     });
     row.appendChild(ignoreBtn);
-    banner.appendChild(row);
-  });
+    target.appendChild(row);
+  }));
   banner.style.display = 'block';
+  if(pendCard) pendCard.style.display = '';
 }
 
 // 頁面載入時，先套用之前手動新增過的員工，再開始跟班表系統同步
@@ -6897,6 +6928,38 @@ function renderAdminChips(){
   });
 }
 
+/* ===================== 異動紀錄 ===================== */
+// 存在 kv/temp-log-audit-log：最新的在前面，最多保留 300 筆。寫入失敗不影響原本的操作。
+const AUDIT_LOG_KEY = 'temp-log-audit-log';
+const AUDIT_LOG_MAX = 300;
+async function logAdminAction(text){
+  if(!USE_CLOUD || !text) return;
+  try{
+    await cloudAtomicUpdate(AUDIT_LOG_KEY, cur=>{
+      const list = Array.isArray(cur) ? cur : [];
+      list.unshift({ t: new Date().toISOString(), by: currentUser ? currentUser.id : '', byName: currentUser ? currentUser.name : '', action: String(text) });
+      return list.slice(0, AUDIT_LOG_MAX);
+    });
+  }catch(e){ console.warn('異動紀錄寫入失敗（不影響操作）', e); }
+  const ov = document.getElementById('adminOverlay');
+  if(ov && !ov.classList.contains('hidden')) renderAuditLog();
+}
+async function renderAuditLog(){
+  const box = document.getElementById('auditList');
+  if(!box) return;
+  if(!USE_CLOUD){ box.innerHTML = '<div class="staff-empty">預覽環境沒有連到雲端資料庫。</div>'; return; }
+  let list = [];
+  try{ const raw = await cloudGetRaw(AUDIT_LOG_KEY); list = raw ? (JSON.parse(raw) || []) : []; }
+  catch(e){ box.innerHTML = '<div class="staff-empty">讀取失敗，請確認網路後重新開啟系統管理。</div>'; return; }
+  if(!Array.isArray(list) || !list.length){ box.innerHTML = '<div class="staff-empty">還沒有異動紀錄</div>'; return; }
+  const p = n => String(n).padStart(2,'0');
+  box.innerHTML = list.slice(0, 50).map(l=>{
+    const d = new Date(l.t);
+    const ts = isNaN(d) ? '' : `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    return `<div class="audit-row"><time>${ts}</time>${escapeHtml(l.byName || '')}${l.by ? `（${escapeHtml(l.by)}）` : ''} ${escapeHtml(l.action || '')}</div>`;
+  }).join('');
+}
+
 async function persistAdminChange(okMsg){
   let saved = false;
   try{ saved = await saveAdminConfig(); }
@@ -6905,6 +6968,7 @@ async function persistAdminChange(okMsg){
     alert('⚠ 儲存失敗，請稍後再試一次。');
     return;
   }
+  if(saved) logAdminAction(okMsg);
   showSuccessToast(saved ? `✅ ${okMsg}` : `✅ ${okMsg}（尚未接雲端，重新整理後會恢復）`, saved ? 1600 : 2600);
   try{ await refreshAll(); }catch(e){}
   try{ detectNewStaff(_lastRosterEntries); }catch(e){}
@@ -6919,7 +6983,7 @@ async function removeAdmin(id){
   const i = ADMIN_IDS.indexOf(id);
   if(i >= 0) ADMIN_IDS.splice(i, 1);
   renderAdminPanel();
-  await persistAdminChange(`已移除管理員 ${label}`);
+  await persistAdminChange(`移除管理員 ${label}`);
 }
 
 function updateAdminAddHint(){
@@ -6951,7 +7015,7 @@ async function addAdmin(){
   input.value = '';
   hint.textContent = '';
   renderAdminPanel();
-  await persistAdminChange(`已新增管理員 ${found.person.name}`);
+  await persistAdminChange(`新增管理員 ${found.person.name}（${id}）`);
 }
 
 function renderStaffSiteControls(){
@@ -7062,7 +7126,7 @@ async function addStaff(){
   hint.className = 'admin-form-hint found';
   hint.textContent = `已新增 ${name}（${id}）到${site}。`;
   renderAdminPanel();
-  await persistAdminChange(`已新增 ${name}`);
+  await persistAdminChange(`新增員工 ${name}（${id}）到${site}`);
 }
 
 async function moveStaffSite(id, fromSite, toSite, selEl){
@@ -7076,7 +7140,7 @@ async function moveStaffSite(id, fromSite, toSite, selEl){
   STAFF[toSite].push(p);
   await removeExtraStaffEntry(id);
   renderAdminPanel();
-  await persistAdminChange(`已將 ${p.name} 改到${toSite}`);
+  await persistAdminChange(`將 ${p.name}（${id}）從${fromSite}改到${toSite}`);
 }
 
 async function deleteStaff(id, site){
@@ -7094,7 +7158,7 @@ async function deleteStaff(id, site){
   // 避免班表系統同步時又把他當成「新員工」跳出來提示
   await addIgnoredNewStaffId(id);
   renderAdminPanel();
-  await persistAdminChange(`已刪除 ${p.name}`);
+  await persistAdminChange(`刪除員工 ${p.name}（${id}，${site}）`);
 }
 
 async function renderMailCard(){
@@ -7142,6 +7206,7 @@ async function saveMailCfg(){
   try{
     await storageSetWithRetry(MAIL_CFG_KEY, JSON.stringify({ url, to, updatedAt:new Date().toISOString(), updatedBy: currentUser ? currentUser.id : '' }));
     _mailCfg = null;
+    logAdminAction(`修改月底檢核完成通知信設定（${url ? '已設定寄信程式' : '未設定寄信程式'}${Object.keys(to).length ? '；自訂收件：' + Object.keys(to).map(k => k + ' ' + to[k]).join('、') : ''}）`);
     await renderMailCard();
     hint.textContent = '✓ 已儲存通知設定。' + (url ? '建議按「寄測試信」確認能收到。' : '');
   }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
@@ -7163,6 +7228,8 @@ function openAdminPanel(){
   if(!isCurrentUserAdmin()) return;
   renderAdminPanel();
   renderMailCard();
+  renderAuditLog();
+  try{ detectNewStaff(_lastRosterEntries); }catch(e){}
   adminOverlayEl.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -7372,7 +7439,8 @@ async function saveFridgeConfig(){
   const before = fridgeIdsFor(site, eff);
   const afterIds = _fridgeDraft.items.map(x => x.id);
   const listChanged = before.join('|') !== afterIds.join('|');
-  if(!confirm(`確定要儲存${site}的冰箱設定嗎？\n\n${document.getElementById('fridgeHint').textContent}`)) return;
+  const changeSummary = document.getElementById('fridgeHint').textContent;
+  if(!confirm(`確定要儲存${site}的冰箱設定嗎？\n\n${changeSummary}`)) return;
 
   const prev = JSON.parse(JSON.stringify(FRIDGE_CFG[site]));
   const c = FRIDGE_CFG[site];
@@ -7405,6 +7473,7 @@ async function saveFridgeConfig(){
   }
   Object.keys(_memCache).forEach(k=>{ delete _memCache[k]; delete _memCacheTime[k]; });
   _fridgeDraft = null;
+  logAdminAction(`修改${site}冰箱設定（生效月份 ${eff}）${changeSummary ? '：' + changeSummary : ''}`);
   renderFridgeAdmin();
   showSuccessToast(`✅ 已儲存${site}的冰箱設定`);
   try{ await refreshAll(); }catch(e){}
@@ -7790,6 +7859,7 @@ async function saveRoleConfig(){
     return;
   }
   _roleDraft = null;
+  logAdminAction('修改組長與週檢核者：' + summary.replace(/\n/g, '；'));
   renderAdminPanel();
   showSuccessToast('✅ 已儲存組長與週檢核者');
   try{ await refreshAll(); }catch(e){}
@@ -7937,6 +8007,7 @@ document.getElementById('backupDownloadBtn').addEventListener('click', async ()=
   hint.className = 'admin-form-hint'; hint.textContent = '';
   try{
     const n = await downloadFullBackup(true);
+    logAdminAction(`下載完整備份（${n} 筆資料）`);
     hint.className = 'admin-form-hint found';
     hint.textContent = `✓ 已下載備份檔，共 ${n} 筆資料。請把檔案存到醫院電腦或共用資料夾，不要只放在手機裡。`;
     showSuccessToast('✅ 備份完成');
@@ -7967,7 +8038,7 @@ document.getElementById('backupRestoreFile').addEventListener('change', async e=
   if(!data || data.format !== BACKUP_FORMAT || !data.docs || typeof data.docs !== 'object'){
     alert('這個檔案不是本系統的備份檔，請選擇「冰箱溫度登記_完整備份_….json」。'); return;
   }
-  const keys = Object.keys(data.docs).filter(k => typeof data.docs[k] === 'string' && k !== BACKUP_META_KEY);
+  const keys = Object.keys(data.docs).filter(k => typeof data.docs[k] === 'string' && k !== BACKUP_META_KEY && k !== AUDIT_LOG_KEY);
   const months = new Set(keys.filter(k => k.startsWith('temp-log-v2:')).map(k => k.split(':').slice(1).join(' ')));
   if(!confirm(`要用這份備份還原嗎？\n\n備份時間：${fmtDateTime(data.exportedAt)}\n備份人員：${data.exportedBy || '不明'}\n內容：${keys.length} 筆資料（${months.size} 個院區月份）\n\n⚠ 還原會用備份檔的內容「取代」雲端上同名的資料。\n備份之後才新增的登記，如果在同一個月份裡，會被蓋掉。`)) return;
   if(!confirm('最後確認：真的要還原嗎？\n\n按「確定」後，系統會先自動下載一份「還原前」的備份，再開始還原。')) return;
@@ -7993,6 +8064,7 @@ document.getElementById('backupRestoreFile').addEventListener('change', async e=
   } else {
     hint.className = 'admin-form-hint found';
     hint.textContent = `✓ 已還原 ${ok} 筆資料。頁面即將重新整理，套用還原後的設定。`;
+    await logAdminAction(`從備份檔還原 ${ok} 筆資料（備份時間 ${fmtDateTime(data.exportedAt)}）`);
     setTimeout(()=> location.reload(), 2500);
   }
 });
@@ -8059,7 +8131,7 @@ async function runAutoSnapshot(){
     const doMonthly = state.lastMonth !== curYm;
     let dCount = 0, mCount = 0;
     for(const key of Object.keys(docs)){
-      if(key === BACKUP_META_KEY) continue;
+      if(key === BACKUP_META_KEY || key === AUDIT_LOG_KEY) continue;
       const v = docs[key];
       if(v.length > CLOUD_DOC_LIMIT) continue;
       const h = strHash(v);
@@ -8189,6 +8261,7 @@ async function restoreSnapshot(key, v){
       await writeSnapDoc(`snap:${key}:r${Date.now()}`, current, { snapOf: key, snapDate: localDateStr() + ' ' + new Date().toTimeString().slice(0,5), snapKind: 'restore' });
     }
     await cloudSetRaw(key, v.value);
+    await logAdminAction(`將「${label}」回復到 ${v.snapDate} 開始前的狀態`);
     Object.keys(_memCache).forEach(k=>{ delete _memCache[k]; delete _memCacheTime[k]; });
     Object.keys(_approvalMemCache).forEach(k=>{ delete _approvalMemCache[k]; });
     showSuccessToast('✅ 已回復');
