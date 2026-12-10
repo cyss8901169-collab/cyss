@@ -1209,7 +1209,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-02d</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-10b</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1219,6 +1219,26 @@
       <h3>🔔 待處理的新進人員</h3>
       <div class="adm-desc">排班系統人員名單（或本月班表）上有、但還不在員工名單裡的人。選好院區按「加入」；確定不需要登記溫溼度的人（例如其他單位人員）按「不需加入」，之後就不會再提醒。</div>
       <div id="admPendingList"></div>
+    </div>
+
+    <!-- 資料備份 -->
+    <div class="adm-section">
+      <h3>💾 資料備份與還原</h3>
+      <div class="adm-desc">系統每天第一位同仁登入時，會自動把本月與前兩個月的登記、週檢核、核定資料及各項設定備份一份到雲端；簽名照片另外備份，每張只存一次。備份只會新增、不會被修改或刪除，下方列出最近 60 份。
+        「還原」只會補回目前缺少的資料，不會覆蓋或刪除現有的資料。</div>
+      <div class="adm-row" style="margin-bottom:10px">
+        <button class="adm-btn" onclick="adminDownloadBackup()">⬇ 下載完整備份檔</button>
+        <button class="adm-btn ghost" onclick="adminBackupNow()">立即建立今日備份</button>
+      </div>
+      <div class="adm-desc" style="margin-bottom:6px">建議每月月底核定後下載一次備份檔，存到院內電腦。</div>
+      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin:10px 0 6px">雲端每日備份</div>
+      <div id="admBackupList" class="adm-log"></div>
+      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin:12px 0 6px">從備份檔還原</div>
+      <div class="adm-row">
+        <input type="file" id="admRestoreFile" accept=".json,application/json" class="adm-input" style="flex:1 1 220px">
+        <button class="adm-btn ghost" onclick="adminRestoreFromFile()">補回缺少的資料</button>
+      </div>
+      <div class="adm-desc" style="margin-top:6px">可使用本系統下載的備份檔，或從舊裝置匯出的 templog_backup.json。</div>
     </div>
 
     <!-- 管理員 -->
@@ -1233,11 +1253,63 @@
       </div>
     </div>
 
-    <!-- 院區負責人 -->
+    <!-- 組長與週檢核者 -->
     <div class="adm-section">
-      <h3>👤 院區負責人</h3>
+      <h3>🧑‍⚕️ 組長與週檢核者</h3>
       <div class="adm-desc">每個院區的組長（月底核定、確認異常）與週檢核者（每週簽名檢核）。只能從該院區的員工名單中選人。換人後，已完成的週檢核與月底核定不受影響（紀錄上保留當時簽名的人），之後的簽核由新指定的人負責。</div>
       <div id="admRoles"></div>
+    </div>
+
+    <!-- 月底檢核完成通知信 -->
+    <div class="adm-section">
+      <h3 style="display:flex;align-items:center;gap:10px"><span class="mail-icon">📧</span>月底檢核完成通知信</h3>
+      <div class="adm-desc">週檢核者完成<b>當月最後一次週檢核</b>（該月每一週都已檢核）時，系統會自動寄信通知該院區組長上線做月底核定，並寄副本給設定寄信程式的 Gmail。每個院區每月只寄一次。</div>
+      <div class="mail-label">寄信程式網址（Google Apps Script）</div>
+      <input class="adm-input" id="admMailWebhook" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="mail-label" style="margin-top:14px">各院區收件組長</div>
+      <div class="mail-table" id="admMailRows"></div>
+      <div class="adm-row" style="margin-top:14px">
+        <button class="adm-btn mail-save" onclick="adminSaveMail()">儲存通知設定</button>
+        <button class="adm-btn ghost" onclick="adminTestMail()">寄測試信（只寄給 Gmail 本人）</button>
+      </div>
+      <div class="adm-desc" id="admMailStatus" style="margin:8px 0 0"></div>
+    </div>
+
+    <!-- 登記地點 -->
+    <div class="adm-section">
+      <h3>📍 登記地點設定</h3>
+      <div class="adm-desc">設定每個院區要登記哪些地點，以及顯示順序。標準一律為溫度 ≦25℃、溼度 ≦65%。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。第 1 個原始地點為主地點（月底核定存在它底下），不可移除。<br>先在「樓層選項」加入 1F、B1 等，再替每個地點選樓層：同一院區有兩個以上樓層時，登記畫面上方會出現樓層選單，同仁先選樓層再登記該樓層的地點；選「不分」的地點每個樓層都會顯示。</div>
+      <div class="adm-tabs" id="admDeptTabs"></div>
+      <div class="adm-row" style="margin-bottom:10px">
+        <span style="font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap">樓層選項：</span>
+        <span class="adm-chips" id="admFloorChips" style="margin:0"></span>
+        <input class="adm-input" id="admFloorName" placeholder="例如 2F" maxlength="6" style="flex:0 1 110px"
+          oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') adminFloorAdd()">
+        <button class="adm-btn ghost small" onclick="adminFloorAdd()">＋ 新增樓層</button>
+      </div>
+      <div class="dept-edit-list" id="admDeptRows"></div>
+      <div class="adm-row" style="margin-top:10px">
+        <input class="adm-input" id="admDeptName" placeholder="新地點名稱，例如 調劑室" maxlength="20" style="flex:1 1 200px"
+          onkeydown="if(event.key==='Enter') adminDraftAdd()">
+        <button class="adm-btn ghost" onclick="adminDraftAdd()">＋ 加入清單</button>
+      </div>
+      <div class="adm-row" style="margin-top:12px">
+        <label for="admDeptEff" style="font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap">生效月份</label>
+        <select class="adm-select" id="admDeptEff" style="flex:1 1 220px" onchange="adminDeptEffChange(this.value)"></select>
+      </div>
+      <div class="adm-desc" id="admDeptScheduled" style="margin:8px 0 0"></div>
+      <div class="adm-row" style="margin-top:12px">
+        <button class="adm-btn" id="admDeptSave" onclick="adminDeptSave()">儲存地點設定</button>
+        <button class="adm-btn ghost" onclick="adminDeptReset()">復原未儲存的修改</button>
+        <span id="admDeptDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
+      </div>
+    </div>
+
+    <!-- 開始登記日期 -->
+    <div class="adm-section">
+      <h3>🗓 開始登記日期</h3>
+      <div class="adm-desc">每個地點從哪一天開始需要登記。這天以前不算缺漏，也不需要週檢核（例如地點是月中才開始用本系統）。空白＝一直都要登記。這天以前已登記的資料仍會保留並顯示。</div>
+      <div id="admSinceRows"></div>
     </div>
 
     <!-- 員工名單 -->
@@ -1273,72 +1345,7 @@
           <tbody id="admStaffBody"></tbody>
         </table>
       </div>
-      <div class="adm-desc" style="margin-top:10px;margin-bottom:0">組長、週檢核者請在上方「院區負責人」設定；在這裡改院區或刪除他們時會先提醒。</div>
-    </div>
-
-    <!-- 登記地點 -->
-    <div class="adm-section">
-      <h3>📍 登記地點設定</h3>
-      <div class="adm-desc">設定每個院區要登記哪些地點，以及顯示順序。標準一律為溫度 ≦25℃、溼度 ≦65%。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。第 1 個原始地點為主地點（月底核定存在它底下），不可移除。<br>先在「樓層選項」加入 1F、B1 等，再替每個地點選樓層：同一院區有兩個以上樓層時，登記畫面上方會出現樓層選單，同仁先選樓層再登記該樓層的地點；選「不分」的地點每個樓層都會顯示。</div>
-      <div class="adm-tabs" id="admDeptTabs"></div>
-      <div class="adm-row" style="margin-bottom:10px">
-        <span style="font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap">樓層選項：</span>
-        <span class="adm-chips" id="admFloorChips" style="margin:0"></span>
-        <input class="adm-input" id="admFloorName" placeholder="例如 2F" maxlength="6" style="flex:0 1 110px"
-          oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') adminFloorAdd()">
-        <button class="adm-btn ghost small" onclick="adminFloorAdd()">＋ 新增樓層</button>
-      </div>
-      <div class="dept-edit-list" id="admDeptRows"></div>
-      <div class="adm-row" style="margin-top:10px">
-        <input class="adm-input" id="admDeptName" placeholder="新地點名稱，例如 調劑室" maxlength="20" style="flex:1 1 200px"
-          onkeydown="if(event.key==='Enter') adminDraftAdd()">
-        <button class="adm-btn ghost" onclick="adminDraftAdd()">＋ 加入清單</button>
-      </div>
-      <div class="adm-row" style="margin-top:12px">
-        <label for="admDeptEff" style="font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap">生效月份</label>
-        <select class="adm-select" id="admDeptEff" style="flex:1 1 220px" onchange="adminDeptEffChange(this.value)"></select>
-      </div>
-      <div class="adm-desc" id="admDeptScheduled" style="margin:8px 0 0"></div>
-      <div class="adm-row" style="margin-top:12px">
-        <button class="adm-btn" id="admDeptSave" onclick="adminDeptSave()">儲存地點設定</button>
-        <button class="adm-btn ghost" onclick="adminDeptReset()">復原未儲存的修改</button>
-        <span id="admDeptDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
-      </div>
-    </div>
-
-    <!-- 月底檢核完成通知信 -->
-    <div class="adm-section">
-      <h3 style="display:flex;align-items:center;gap:10px"><span class="mail-icon">📧</span>月底檢核完成通知信</h3>
-      <div class="adm-desc">週檢核者完成<b>當月最後一次週檢核</b>（該月每一週都已檢核）時，系統會自動寄信通知該院區組長上線做月底核定，並寄副本給設定寄信程式的 Gmail。每個院區每月只寄一次。</div>
-      <div class="mail-label">寄信程式網址（Google Apps Script）</div>
-      <input class="adm-input" id="admMailWebhook" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
-      <div class="mail-label" style="margin-top:14px">各院區收件組長</div>
-      <div class="mail-table" id="admMailRows"></div>
-      <div class="adm-row" style="margin-top:14px">
-        <button class="adm-btn mail-save" onclick="adminSaveMail()">儲存通知設定</button>
-        <button class="adm-btn ghost" onclick="adminTestMail()">寄測試信（只寄給 Gmail 本人）</button>
-      </div>
-      <div class="adm-desc" id="admMailStatus" style="margin:8px 0 0"></div>
-    </div>
-
-    <!-- 資料備份 -->
-    <div class="adm-section">
-      <h3>💾 資料備份與還原</h3>
-      <div class="adm-desc">系統每天第一位同仁登入時，會自動把本月與前兩個月的登記、週檢核、核定資料及各項設定備份一份到雲端；簽名照片另外備份，每張只存一次。備份只會新增、不會被修改或刪除，下方列出最近 60 份。
-        「還原」只會補回目前缺少的資料，不會覆蓋或刪除現有的資料。</div>
-      <div class="adm-row" style="margin-bottom:10px">
-        <button class="adm-btn" onclick="adminDownloadBackup()">⬇ 下載完整備份檔</button>
-        <button class="adm-btn ghost" onclick="adminBackupNow()">立即建立今日備份</button>
-      </div>
-      <div class="adm-desc" style="margin-bottom:6px">建議每月月底核定後下載一次備份檔，存到院內電腦。</div>
-      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin:10px 0 6px">雲端每日備份</div>
-      <div id="admBackupList" class="adm-log"></div>
-      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin:12px 0 6px">從備份檔還原</div>
-      <div class="adm-row">
-        <input type="file" id="admRestoreFile" accept=".json,application/json" class="adm-input" style="flex:1 1 220px">
-        <button class="adm-btn ghost" onclick="adminRestoreFromFile()">補回缺少的資料</button>
-      </div>
-      <div class="adm-desc" style="margin-top:6px">可使用本系統下載的備份檔，或從舊裝置匯出的 templog_backup.json。</div>
+      <div class="adm-desc" style="margin-top:10px;margin-bottom:0">組長、週檢核者請在上方「組長與週檢核者」設定；在這裡改院區或刪除他們時會先提醒。</div>
     </div>
 
     <!-- 異動紀錄 -->
@@ -1408,7 +1415,7 @@ const LS = {
     }
     delete LS_CACHE[key];
     if(window._templogDelete) {
-      window._templogDelete(key).catch(err => console.error('雲端刪除失敗（'+key+'）：', err));
+      trackWrite(window._templogDelete(key).catch(err => console.error('雲端刪除失敗（'+key+'）：', err)));
     }
   },
   get length() { return Object.keys(LS_CACHE).length; },
@@ -1994,7 +2001,7 @@ function renderSupervisor() {
             <div style="font-size:13px;color:var(--gray-700);margin-top:2px;text-align:left;">
               核定人員：<strong>${sv.name}</strong>（${sv.id}）　核定日期：${dateOnly}
             </div>
-            ${sv.comment ? `<div style="font-size:13px;color:var(--gray-700);margin-top:4px;text-align:left;">備註：${sv.comment}</div>` : ''}
+            ${sv.comment ? `<div style="font-size:13px;color:var(--gray-700);margin-top:4px;text-align:left;">備註：${escHtml(sv.comment)}</div>` : ''}
           </div>
         </div>
         ${sv.photo ? `<div><img src="${sv.photo}" style="max-width:260px;max-height:180px;border-radius:8px;border:1.5px solid var(--gray-200);display:block;"></div>` : ''}
@@ -2252,7 +2259,7 @@ function signChecker(week, areaKey) {
 // 寄信由管理者自己 Google 帳號的 Apps Script 處理；收件人與副本寫在 Apps Script 裡（不在這個公開網頁上），
 // 網頁只傳「院區、月份、待處理數量」，Apps Script 只會寄給該院區組長，且每個院區每月只寄一次。
 // 寄信設定（管理員在「系統管理 → Email 通知設定」修改，存在雲端 config_mail）：
-//  webhook：寄信程式網址；cc：副本（空白＝寄信程式的擁有者）；to：各院區組長信箱（空白＝依「院區負責人」的組長員編自動帶入）
+//  webhook：寄信程式網址；cc：副本（空白＝寄信程式的擁有者）；to：各院區組長信箱（空白＝依「組長與週檢核者」的組長員編自動帶入）
 const MAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzSL7snp4e4ITvfBIJWFputDhJo52Be67FebZDjJ5SMwpLKvajZlsAiPJNeR4zIq7TL/exec';
 const MAIL_LOG_DOC = 'config_mail_log';
 const MAIL_CFG_DOC = 'config_mail';
@@ -3039,7 +3046,7 @@ function renderTodayView() {
             ).join('')}
           </div>
           <input type="text" id="tf-reason-${dept.key}" placeholder="請填寫異常原因" ${locked?'disabled':''}
-            value="${dept.reason}"
+            value="${escHtml(dept.reason)}"
             oninput="hidePresetReasons('${dept.key}')"
             onchange="setEntryByArea('${dept.areaKey}',${d},'${currentSession}','reason',this.value)">
 
@@ -3191,10 +3198,13 @@ async function renderNewStaffAlert() {
   if(currentView !== 'today') return;
   if(!usesSchedule()) return;
   if(!currentUser || !canSeeNewStaffAlert(currentUser.id)) return;
+  const startCampus = currentArea.split('_')[0];
   try {
     const missing = await getRosterMissingStaff();
     if(!missing.length) return;
     if(currentView !== 'today' || !currentUser) return; // 查詢期間可能已切換畫面或登出
+    // 查詢期間可能已切換到虎尾/藥庫：不屬於原院區或不用班表就不顯示
+    if(currentArea.split('_')[0] !== startCampus || !usesSchedule()) { box.style.display = 'none'; return; }
     const list = missing.map(m => `${escHtml(m.name || '（班表無姓名）')}（${m.id}）`).join('、');
     const action = isAdmin(currentUser.id)
       ? `<button class="adm-btn small" style="margin-top:6px" onclick="openAdminPage()">前往系統管理處理</button>`
@@ -3239,6 +3249,11 @@ async function renderOnDutyStaff() {
       const code = await window.getShiftCode(s.id, dateStr);
       return { name: s.name, code };
     }));
+    // 查詢期間可能已切換院區（例如從斗六切到虎尾/藥庫），舊結果直接丟掉
+    if(currentArea.split('_')[0] !== campus || !usesSchedule() || currentView !== 'today') {
+      if(!usesSchedule() || currentView !== 'today') box.style.display = 'none';
+      return;
+    }
     const onDuty = results.filter(r => r.code && isOnDutyShift(r.code));
     if(onDuty.length) {
       box.innerHTML = `📋 <strong>依班表，今日應登記人員：</strong>${onDuty.map(r => r.name).join('、')}`;
@@ -3246,6 +3261,7 @@ async function renderOnDutyStaff() {
       box.innerHTML = `📋 依班表查詢，今日暫無符合班別（B8/SD/HD）的應登記人員，或班表尚未發布。`;
     }
   } catch(e) {
+    if(currentArea.split('_')[0] !== campus || !usesSchedule()) return;
     box.textContent = '📋 班表資料暫時無法讀取（不影響溫濕度登記功能）';
   }
 }
@@ -3337,11 +3353,11 @@ function renderMonthView() {
     const pmSign = pm.signedBy ? `<span class="signed-badge">${pm.signedBy}</span>` : `<span style="color:var(--gray-300)">—</span>`;
 
     const amReason = (amTW||amMW||amHW)
-      ? (am.reason ? `<span style="color:var(--gray-700);font-size:12px">${am.reason}</span>`
+      ? (am.reason ? `<span style="color:var(--gray-700);font-size:12px">${escHtml(am.reason)}</span>`
                    : `<span style="color:var(--red);font-size:12px">⚠ 未填寫</span>`)
       : `<span style="color:var(--gray-300)">—</span>`;
     const pmReason = (pmTW||pmMW||pmHW)
-      ? (pm.reason ? `<span style="color:var(--gray-700);font-size:12px">${pm.reason}</span>`
+      ? (pm.reason ? `<span style="color:var(--gray-700);font-size:12px">${escHtml(pm.reason)}</span>`
                    : `<span style="color:var(--red);font-size:12px">⚠ 未填寫</span>`)
       : `<span style="color:var(--gray-300)">—</span>`;
 
@@ -3607,7 +3623,7 @@ function abnModalLocked() {
   const savedArea = currentArea;
   currentArea = areaKey;
   loadData(currentMonth);
-  const locked = !!getChecker(Math.ceil(day / 7));
+  const locked = !!getChecker(Math.ceil(day / 7)) || abnormalLocked(areaKey, day, abnormalModalCtx.session);
   currentArea = savedArea;
   loadData(currentMonth);
   return locked;
@@ -3650,6 +3666,12 @@ function saveAbnormalModal() {
   if(checkerRec) {
     showToast('🔒 本週已完成核定，資料已鎖定無法修改', 'warn');
     closeAbnormalModal();
+    return;
+  }
+  if(abnModalLocked()) { // 已由組長確認：內容不能再改，直接關閉
+    document.getElementById('abnormalModalOverlay').classList.remove('open');
+    abnormalModalCtx = null;
+    renderTable();
     return;
   }
 
@@ -3698,7 +3720,48 @@ function checkMaxTempDept(deptKey) {
 }
 
 // 一次確認所有部門登記
-function submitAllDepts() {
+// 送出前先向雲端重新讀取這幾個地點的最新資料：如果別台裝置剛好已經登記同一個時段、或週檢核者剛簽完，
+// 不會蓋掉別人的登記，而是更新畫面請使用者確認。
+let submitBusy = false;
+async function submitAllDepts() {
+  if(submitBusy) return;
+  submitBusy = true;
+  const btn = document.querySelector('#fixedSubmitBar .submit-btn');
+  if(btn) btn.disabled = true;
+  try {
+    const conflict = await refreshBeforeSubmit();
+    if(conflict) { renderTable(); renderStats(); showToast(conflict, 'warn'); return; }
+    submitAllDeptsCore();
+  } finally {
+    submitBusy = false;
+    if(btn) btn.disabled = false;
+  }
+}
+async function refreshBeforeSubmit() {
+  if(!window._templogGet) return null;
+  const campus = currentArea.split('_')[0];
+  const d = currentDay, session = currentSession, ym = currentMonth;
+  const depts = visibleTodayDepts(campus, ym, d);
+  const weekNum = Math.ceil(d / 7);
+  const readSlot = key => { try { return JSON.parse(LS.getItem(key) || '{}'); } catch(e) { return {}; } };
+  const before = depts.map(dp => {
+    const area = campus + '_' + dp.key;
+    return { dp, area, signed: (readSlot('templog_' + area + '_' + ym)[d] || {})[session]?.signedBy || '', week: !!readSlot('checker_' + area + '_' + ym)[weekNum] };
+  });
+  await waitPendingWrites(5000); // 先讓自己剛輸入的數值寫完，再讀雲端
+  const ids = before.flatMap(b => ['templog_' + b.area + '_' + ym, 'checker_' + b.area + '_' + ym]);
+  const r = await withTimeout(fetchDocsIntoCache(ids), 8000).catch(() => 'error');
+  if(r !== 'ok') return null; // 讀不到雲端（網路不穩）時照原本方式送出
+  const msgs = [];
+  before.forEach(b => {
+    const nowSigned = (readSlot('templog_' + b.area + '_' + ym)[d] || {})[session]?.signedBy || '';
+    const nowWeek = !!readSlot('checker_' + b.area + '_' + ym)[weekNum];
+    if(!b.week && nowWeek) msgs.push(`${deptName(b.dp)}本週剛完成週檢核，已鎖定`);
+    else if(!b.signed && nowSigned) msgs.push(`${deptName(b.dp)}剛已由 ${nowSigned} 登記`);
+  });
+  return msgs.length ? '⚠️ ' + msgs.join('；') + '。畫面已更新，請確認後再按一次「確認本次登記」' : null;
+}
+function submitAllDeptsCore() {
   const now = new Date();
   const timeStr = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
   const d = currentDay;
@@ -3737,6 +3800,14 @@ function submitAllDepts() {
     const humVal = parseFloat(document.getElementById('tf-humid-'+dept.key)?.value);
 
     if(isNaN(tempVal) && isNaN(humVal)) { hasError = true; showToast(dept.label + '：請填入溫溼度資料', 'warn'); break; }
+    if(!usesMinTemp(campus)) {
+      // 溫度、最高溫度、溼度三欄都要填（與紙本紀錄表相同）
+      const miss = [];
+      if(isNaN(tempVal)) miss.push('溫度');
+      if(isNaN(maxVal)) miss.push('最高溫度');
+      if(isNaN(humVal)) miss.push('溼度');
+      if(miss.length) { hasError = true; showToast(dept.label + '：請填寫' + miss.join('、'), 'warn'); break; }
+    }
     if(usesMinTemp(campus)) {
       // 藥庫：最高、最低、現在溫度、溼度四欄都要填（與紙本紀錄表相同）
       const miss = [];
@@ -3794,6 +3865,12 @@ function submitAllDepts() {
         signedBy: prevEntry.signedBy, signedId: prevEntry.signedId||'', time: prevEntry.time||'',
         editedBy: currentUser.name, editedId: currentUser.id, editedAt: nowYMD + ' ' + timeStr });
       setEntry(d, session, 'history', hist);
+      // 數值有改動時，原本組長對異常的確認不再適用，需重新確認
+      const changed = ['temp','maxTemp','minTemp','humid'].some(f => {
+        const v = document.getElementById({temp:'tf-temp-',maxTemp:'tf-maxtemp-',minTemp:'tf-mintemp-',humid:'tf-humid-'}[f] + dept.key)?.value || '';
+        return v !== '' && parseFloat(v) !== parseFloat(prevEntry[f]);
+      });
+      if(changed && prevEntry.confirmedBy) setEntry(d, session, 'confirmedBy', null);
     }
     const tempV = document.getElementById('tf-temp-'+dept.key)?.value;
     const maxV  = document.getElementById('tf-maxtemp-'+dept.key)?.value;
@@ -3808,6 +3885,8 @@ function submitAllDepts() {
     setEntry(d, session, 'signedBy', currentUser.name);
     setEntry(d, session, 'signedId', currentUser.id);
     setEntry(d, session, 'time', timeStr);
+    // 實際按下確認的完整日期時間
+    setEntry(d, session, 'signedAt', nowYMD + ' ' + timeStr + ':' + String(now.getSeconds()).padStart(2,'0'));
     saveData();
     SIGNED_EDIT.delete(editKey);
     savedDeptKeys.push(dept.key);
@@ -4072,10 +4151,11 @@ function renderAbnormal() {
           rows.push({
             day, sessionKey: s, session: s==='AM'?'上午':'下午',
             deptLabel: deptName(dept), areaKey,
-            abnormal: parts.join('、'), reason: e.reason||'',
+            abnormal: parts.join('、'), reason: escHtml(e.reason||''),
             signed: e.signedBy||'—',
-            resolved: e.resolved||'', handling: e.handling||'', recovery: e.recovery||'',
-            confirmedBy: e.confirmedBy||null
+            resolved: e.resolved||'', handling: escHtml(e.handling||''), recovery: escHtml(e.recovery||''),
+            confirmedBy: e.confirmedBy||null,
+            locked: abnormalLocked(areaKey, Number(day), s)
           });
         }
       });
@@ -4106,7 +4186,7 @@ function renderAbnormal() {
       <td style="color:${r.reason?'var(--gray-700)':'var(--red)'}">${r.reason||'⚠ 尚未填寫'}</td>
       <td>${r.signed}</td>
       <td>
-        <select onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','resolved',this.value)"
+        <select ${r.locked?'disabled':''} onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','resolved',this.value)"
           style="padding:5px 8px;border:1.5px solid ${resolved?'var(--gray-200)':'var(--red)'};border-radius:6px;
                  font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;
                  color:${resolvedColor};background:${resolved?'white':'#fff5f5'};">
@@ -4116,7 +4196,7 @@ function renderAbnormal() {
         </select>
       </td>
       <td>
-        <input type="text" value="${handling}"
+        <input type="text" ${r.locked?'disabled':''} value="${handling}"
           placeholder="必填"
           onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','handling',this.value)"
           style="width:130px;padding:5px 8px;
@@ -4125,7 +4205,7 @@ function renderAbnormal() {
                  background:${handling?'white':'#fff5f5'};">
       </td>
       <td>
-        <input type="text" value="${recovery}"
+        <input type="text" ${r.locked?'disabled':''} value="${recovery}"
           placeholder="必填"
           onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','recovery',this.value)"
           style="width:110px;padding:5px 8px;
@@ -4170,7 +4250,7 @@ function renderAbnormal() {
         <div class="abn-card-signed">登記人員：${r.signed}</div>
         <div class="abn-card-row">
           <label>是否解除</label>
-          <select onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','resolved',this.value)"
+          <select ${r.locked?'disabled':''} onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','resolved',this.value)"
             style="border:1.5px solid ${resolved?'var(--gray-200)':'var(--red)'};font-weight:700;color:${resolvedColor};background:${resolved?'white':'#fff5f5'};">
             <option value="" ${resolved===''?'selected':''}>— 必填 —</option>
             <option value="Y" ${resolved==='Y'?'selected':''}>Y（是）</option>
@@ -4179,13 +4259,13 @@ function renderAbnormal() {
         </div>
         <div class="abn-card-row">
           <label>處理方式</label>
-          <input type="text" value="${handling}" placeholder="必填"
+          <input type="text" ${r.locked?'disabled':''} value="${handling}" placeholder="必填"
             onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','handling',this.value)"
             style="border:1.5px solid ${handling?'var(--gray-200)':'var(--red)'};background:${handling?'white':'#fff5f5'};">
         </div>
         <div class="abn-card-row">
           <label>回復溫(溼)度</label>
-          <input type="text" value="${recovery}" placeholder="必填"
+          <input type="text" ${r.locked?'disabled':''} value="${recovery}" placeholder="必填"
             onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','recovery',this.value)"
             style="border:1.5px solid ${recovery?'var(--gray-200)':'var(--red)'};background:${recovery?'white':'#fff5f5'};">
         </div>
@@ -4210,7 +4290,21 @@ function renderAbnormal() {
 }
 
 // ══════════ ABNORMAL FIELD UPDATE ══════════
+// 院區這個月是否已完成月底核定（含舊版存在其他地點的核定紀錄）
+function monthSignedFor(campus, ym) {
+  try { return (CAMPUS_DEPTS[campus] || []).some(dp => !!LS.getItem('supervisor_' + campus + '_' + dp.key + '_' + ym)); } catch(e) { return false; }
+}
+// 異常處理紀錄：組長確認後、或本月已月底核定，就不能再修改（避免改了內容但確認／核定還掛著）
+function abnormalLocked(areaKey, day, session) {
+  if(monthSignedFor(areaKey.split('_')[0], currentMonth)) return true;
+  try { const d = JSON.parse(LS.getItem('templog_' + areaKey + '_' + currentMonth) || '{}'); return !!(d[day] && d[day][session] && d[day][session].confirmedBy); } catch(e) { return false; }
+}
 function setAbnormalField(areaKey, day, session, field, val) {
+  if(field !== 'confirmedBy' && abnormalLocked(areaKey || currentArea, day, session)) {
+    showToast('🔒 這筆異常已由組長確認（或本月已核定），不能再修改', 'warn');
+    renderAbnormal();
+    return;
+  }
   const savedArea = currentArea;
   if(areaKey) currentArea = areaKey;
   loadData(currentMonth); // 重新載入目標院區/部門的資料，避免用到記憶體中其他部門的殘留資料
@@ -4341,8 +4435,8 @@ function buildPDFSection(deptLabel) {
     const pmTW = pm.temp && parseFloat(pm.temp) > 25;
     const pmMW = pm.maxTemp && parseFloat(pm.maxTemp) > 25;
     const pmHW = pm.humid && parseFloat(pm.humid) >= 66;
-    const amReason = (amTW||amMW||amHW) ? (am.reason || '⚠ 未填寫') : '—';
-    const pmReason = (pmTW||pmMW||pmHW) ? (pm.reason || '⚠ 未填寫') : '—';
+    const amReason = (amTW||amMW||amHW) ? (escHtml(am.reason) || '⚠ 未填寫') : '—';
+    const pmReason = (pmTW||pmMW||pmHW) ? (escHtml(pm.reason) || '⚠ 未填寫') : '—';
 
     logRows += `
       <tr>
@@ -4385,11 +4479,11 @@ function buildPDFSection(deptLabel) {
           <td>${currentMonth}-${String(d).padStart(2,'0')}</td>
           <td>${s==='AM'?'上午':'下午'}</td>
           <td style="color:#c0392b;font-weight:bold">${parts.join('、')}</td>
-          <td style="text-align:left">${e.reason||'⚠ 未填寫'}</td>
+          <td style="text-align:left">${escHtml(e.reason)||'⚠ 未填寫'}</td>
           <td>${e.signedBy||'—'}</td>
           <td>${e.resolved==='Y'?'Y（是）':e.resolved==='N'?'N（否）':'—'}</td>
-          <td style="text-align:left">${e.handling||'—'}</td>
-          <td>${e.recovery||'—'}</td>
+          <td style="text-align:left">${escHtml(e.handling)||'—'}</td>
+          <td>${escHtml(e.recovery)||'—'}</td>
           <td>${confirmed}</td>
         </tr>`);
       }
@@ -4455,7 +4549,7 @@ function buildPDFSection(deptLabel) {
       return `<div style="margin-top:12px;border:1.5px solid ${sv ? '#86efac' : '#d1d5db'};border-radius:8px;padding:10px 16px;background:${sv ? '#f0fdf4' : '#fafafa'}">
         <strong style="font-size:13px;color:${sv ? '#15803d' : '#6b7280'}">📝 組長月底核定：</strong>
         ${sv
-          ? `<span style="font-size:13px;color:#15803d">✅ ${sv.name}（${sv.id}）　核定時間：${sv.time}${sv.comment ? '　備註：' + sv.comment : ''}</span>`
+          ? `<span style="font-size:13px;color:#15803d">✅ ${sv.name}（${sv.id}）　核定時間：${sv.time}${sv.comment ? '　備註：' + escHtml(sv.comment) : ''}</span>`
           : `<span style="font-size:13px;color:#9ca3af">尚未核定</span>
              <span style="margin-left:32px;font-size:12px;color:#9ca3af">組長簽名：＿＿＿＿＿　日期：＿＿＿＿</span>`
         }
@@ -4488,11 +4582,11 @@ function buildPDFSection(deptLabel) {
         <td align="center" style="text-align:center;">${String(d).padStart(2,'0')}</td>
         <td align="center" style="text-align:center;">${s==='AM'?'上午':'下午'}</td>
         <td align="center" style="text-align:center;color:#c0392b;font-weight:bold">${parts.join('、')}</td>
-        <td align="left" style="text-align:left;">${e.reason||'⚠ 未填寫'}</td>
+        <td align="left" style="text-align:left;">${escHtml(e.reason)||'⚠ 未填寫'}</td>
         <td align="center" style="text-align:center;">${e.signedBy||'—'}</td>
         <td align="center" style="text-align:center;">${e.resolved==='Y'?'Y（是）':e.resolved==='N'?'N（否）':'—'}</td>
-        <td align="left" style="text-align:left;">${e.handling||'—'}</td>
-        <td align="center" style="text-align:center;">${e.recovery||'—'}</td>
+        <td align="left" style="text-align:left;">${escHtml(e.handling)||'—'}</td>
+        <td align="center" style="text-align:center;">${escHtml(e.recovery)||'—'}</td>
         <td align="center" style="text-align:center;">${cfm}</td>
       </tr>`);
     });
@@ -4584,7 +4678,7 @@ ${(() => {
       <div style="font-size:7pt;color:#166534;line-height:1.5;">
         <span>核定人員：<strong>${sv.name}</strong>（${sv.id}）</span>
         <span style="margin-left:3mm;">核定日期：${sv.time && sv.time.length > 5 ? sv.time.slice(0,10) : ''}</span>
-        ${sv.comment ? `<span style="margin-left:3mm;">備註：${sv.comment}</span>` : ''}
+        ${sv.comment ? `<span style="margin-left:3mm;">備註：${escHtml(sv.comment)}</span>` : ''}
         ${sv.photo ? `<div style="margin-top:0.5mm;"><img src="${sv.photo}" style="max-height:15mm;max-width:25mm;border-radius:2px;border:0.3px solid #86efac;"></div>` : ''}
       </div>
     </div>`;
@@ -4826,7 +4920,7 @@ async function adminMutate(docId, makeDefault, mutator) {
   mutator(data); // 有問題時會 throw，整個操作就不會寫入
   data.updatedAt = new Date().toISOString();
   data.updatedBy = currentUser.id;
-  await window._templogSet(docId, data);
+  await trackWrite(window._templogSet(docId, data));
   LS_CACHE[docId] = JSON.stringify(data);
   return data;
 }
@@ -4908,6 +5002,7 @@ function renderAdminPage() {
   renderAdminMail();
   renderAdminRoles();
   renderAdminDepts();
+  renderAdminSince();
   renderAdminChips();
   renderAdminStaffTable();
   renderAdminPending();
@@ -5240,6 +5335,42 @@ function adminDeptSave() {
   .then(ok => { if(ok) { deptDraftReset(eff); renderAdminDepts(); } });
 }
 
+// ── 開始登記日期 ──
+function renderAdminSince() {
+  const box = document.getElementById('admSinceRows');
+  if(!box) return;
+  const today = todayYMD();
+  box.innerHTML = DEPT_CAMPUSES.map(c => {
+    const list = (CAMPUS_DEPTS[c] || []).filter(d => !d.until || d.until > today);
+    return `<div style="font-size:13px;font-weight:700;color:var(--gray-700);margin:8px 0 4px">${CAMPUS_LABEL_FULL[c]}</div>` + list.map(d => `
+      <div class="adm-row" style="margin-bottom:6px">
+        <span style="flex:1 1 160px;font-size:13px">${escHtml(deptName(d))}</span>
+        <input type="date" class="adm-input" id="admSince_${c}_${d.key}" value="${escHtml(d.since || '')}" max="${today}" style="flex:0 1 170px" aria-label="${escHtml(deptName(d))} 開始登記日期">
+        <button class="adm-btn ghost small" onclick="adminSaveSince('${c}','${d.key}')">儲存</button>
+      </div>`).join('');
+  }).join('');
+}
+function adminSaveSince(c, key) {
+  const dept = (CAMPUS_DEPTS[c] || []).find(d => d.key === key);
+  if(!dept) return;
+  const v = (document.getElementById('admSince_' + c + '_' + key).value || '').trim();
+  if(v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) { showToast('日期格式不正確', 'warn'); return; }
+  if(v > todayYMD()) { showToast('開始日期不可晚於今天', 'warn'); return; }
+  if((dept.since || '') === v) { showToast('沒有變更', 'warn'); return; }
+  const name = CAMPUS_LABEL[c] + '「' + deptName(dept) + '」';
+  const msg = v ? `確定要把${name}的開始登記日期設為 ${v} 嗎？\n\n${v} 以前不再算缺漏、也不需要週檢核；已登記的資料仍保留。`
+                : `確定要清除${name}的開始登記日期嗎？\n\n清除後每一天都需要登記，以前沒登記的日子會算缺漏。`;
+  if(!confirm(msg)) return;
+  adminRun(() => adminMutate(CFG_DEPTS_DOC, deptsDocDefault, doc => {
+    if(!doc.campuses) doc.campuses = JSON.parse(JSON.stringify(CAMPUS_DEPTS_DEFAULT));
+    if(!Array.isArray(doc.campuses[c]) || !doc.campuses[c].length) doc.campuses[c] = JSON.parse(JSON.stringify(CAMPUS_DEPTS_DEFAULT[c]));
+    const t = doc.campuses[c].find(x => x.key === key);
+    if(!t) throw userError('找不到這個地點（可能剛被其他管理員移除）');
+    if(v) t.since = v; else delete t.since;
+  }).then(applyDeptConfig), '開始登記日期已儲存', `設定${name}開始登記日期：${dept.since || '（無）'} → ${v || '（無）'}`)
+    .then(ok => { if(ok) { deptDraft = null; renderAdminPage(); } });
+}
+
 // ── 月底檢核完成通知信 ──
 async function renderAdminMail() {
   const rows = document.getElementById('admMailRows');
@@ -5553,7 +5684,7 @@ function adminChangeCampus(id, campus, selEl) {
   if(!s || s.campus === campus) return;
   const roles = adminRoleTags(id);
   let msg = `確定要把「${s.name}（${id}）」從 ${CAMPUS_LABEL[s.campus]} 改到 ${CAMPUS_LABEL[campus]} 嗎？\n\n改完後，此人下次登入起只能登記${CAMPUS_LABEL[campus]}的表單。`;
-  if(roles.length) msg += `\n\n⚠️ 此人目前是「${roles.join('、')}」，改完後請到「院區負責人」重新指定該院區的人選。`;
+  if(roles.length) msg += `\n\n⚠️ 此人目前是「${roles.join('、')}」，改完後請到「組長與週檢核者」重新指定該院區的人選。`;
   if(!confirm(msg)) { selEl.value = s.campus; return; }
   const from = s.campus;
   adminRun(() => adminMutate(CFG_STAFF_DOC, staffDocDefault, d => {
@@ -5572,7 +5703,7 @@ function adminDeleteStaff(id) {
   if(admin && ADMIN_IDS.length <= 1) { showToast('此人是最後一位管理員，不能刪除', 'warn'); return; }
   let msg = `確定要從名單刪除「${s.name}（${id}，${CAMPUS_LABEL[s.campus]}）」嗎？\n\n刪除後此人將無法登入；過去的登記與簽名紀錄會保留。`;
   if(admin) msg += `\n\n此人也會一併移除管理員身分。`;
-  if(roles.length) msg += `\n\n⚠️ 此人目前是「${roles.join('、')}」，刪除後請到「院區負責人」指定新的人選。`;
+  if(roles.length) msg += `\n\n⚠️ 此人目前是「${roles.join('、')}」，刪除後請到「組長與週檢核者」指定新的人選。`;
   if(!confirm(msg)) return;
   adminRun(async () => {
     const d = await adminMutate(CFG_STAFF_DOC, staffDocDefault, d => {
