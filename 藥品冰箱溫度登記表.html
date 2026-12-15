@@ -1887,6 +1887,27 @@
   .fridge-area-chip button:hover{ background:#d3e0ee; color:var(--danger); }
   .admin-overlay .fridge-area-editor input.admin-input{ width:110px; font-size:16px; padding:6px 10px; }
   .admin-overlay .fridge-edit-row select.fridge-area-sel{ font-size:15px; padding:6px 8px; }
+  .hol-mini{ margin-top:16px; padding:12px 14px; border:1px solid #e3e9ef; border-radius:10px; background:#fbfcfd; }
+  .hol-mini-title{ font-weight:800; font-size:14px; margin-bottom:4px; }
+  .hol-mini-desc{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-bottom:6px; }
+  .hol-mini details{ margin:4px 0; }
+  .hol-mini summary{ cursor:pointer; font-weight:700; font-size:13.5px; padding:3px 0; }
+  .hol-mini ul{ list-style:none; margin:4px 0 6px; padding:0 0 0 14px; max-height:220px; overflow:auto; }
+  .hol-mini li{ display:flex; align-items:center; gap:10px; font-size:13px; padding:3px 0; border-bottom:1px dashed #edf1f5; }
+  .hol-mini li .d{ min-width:118px; font-variant-numeric:tabular-nums; }
+  .hol-mini li .n{ flex:1; }
+  .hol-mini li.past{ opacity:.5; }
+  .hol-mini li button{ border:0; background:none; color:#b3261e; cursor:pointer; font-size:13px; padding:0 4px; }
+  .hol-mini-add{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; align-items:center; }
+  .hol-mini-add input[type=date]{ max-width:170px; }
+  .hol-mini-add input[type=text]{ flex:1; min-width:160px; }
+  .hol-mini-btn{ border:0; border-radius:8px; background:#1d7a6e; color:#fff; font-weight:700; padding:8px 14px; cursor:pointer; white-space:nowrap; }
+  .hol-mini-hint{ font-size:12.5px; color:var(--muted); margin-top:4px; min-height:1em; }
+  .fridge-off-line{ grid-column:2 / -1; display:flex; align-items:center; gap:14px; margin-top:-2px; font-size:13px; color:var(--muted); }
+  .fridge-off-line .fridge-off-label{ color:var(--muted); }
+  .fridge-off-line .fridge-vac-toggle{ font-size:13px; }
+  .holiday-off-tag{ display:inline-block; margin-left:8px; padding:1px 8px; border-radius:10px; background:#e7f1fb; color:#1b4f8f; font-size:12px; font-weight:700; vertical-align:middle; }
+  .fridge-card[data-optional="1"]{ opacity:.8; }
   .fridge-vac-toggle{ display:inline-flex; align-items:center; gap:4px; font-size:13px; color:var(--ink); white-space:nowrap; cursor:pointer; }
   .fridge-vac-toggle input{ width:18px; height:18px; margin:0; }
   .fridge-edit-row{
@@ -2134,7 +2155,7 @@
 
       <section class="admin-card">
         <h3 class="admin-card-title"><span class="admin-card-icon i-fridge">🧊</span>冰箱設定</h3>
-        <p class="admin-card-desc">設定每個院區要登記哪些冰箱、以及顯示順序。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。勾選「曲線圖」的冰箱（例如疫苗冰箱、試驗用藥冰箱），在「本月」總覽會另外顯示溫度曲線圖與週檢核印章。<br>「冰箱位置」可設定樓層或區域（例如 1F、B1），每台冰箱選一個位置；登記時先點位置，只會顯示那個位置的冰箱，各位置分開確認登記。</p>
+        <p class="admin-card-desc">設定每個院區要登記哪些冰箱、以及顯示順序。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。勾選「曲線圖」的冰箱（例如疫苗冰箱、試驗用藥冰箱），在「本月」總覽會另外顯示溫度曲線圖與週檢核印章。<br>「冰箱位置」可設定樓層或區域（例如 1F、B1），每台冰箱選一個位置；登記時先點位置，只會顯示那個位置的冰箱，各位置分開確認登記。<br>每台冰箱可勾選「假日免登記」：勾「週六、週日」或「國定假日」的冰箱，這些日子沒登記不算缺漏，週檢核、月底核定照常可簽（假日設定按儲存後立即生效，不受生效月份影響）。</p>
         <div class="admin-site-filter" id="fridgeSiteTabs"></div>
         <label class="fridge-perfridge-toggle"><input type="checkbox" id="fridgePerFridgeCb"> 每台冰箱填完就可以儲存（不用等全部冰箱都填完，適合很多人分頭登記）</label>
         <div class="fridge-area-editor" id="fridgeAreaEditor"></div>
@@ -2151,6 +2172,17 @@
         <div class="admin-form-row" style="margin-top:6px;">
           <button type="button" class="admin-primary-btn" id="fridgeSaveBtn">儲存冰箱設定</button>
           <button type="button" class="admin-ghost-btn" id="fridgeResetBtn">復原未儲存的修改</button>
+        </div>
+        <div class="hol-mini">
+          <div class="hol-mini-title">📅 國定假日清單</div>
+          <div class="hol-mini-desc">勾選「國定假日免登記」的冰箱，以下日期不需要登記。已依人事行政總處公告的辦公日曆表預先填好（含補假）；颱風假或其他放假日可自行新增。</div>
+          <div id="holMiniYears"></div>
+          <div class="hol-mini-add">
+            <input type="date" class="admin-input" id="holMiniDate">
+            <input type="text" class="admin-input" id="holMiniName" placeholder="名稱，例如 颱風假" maxlength="30">
+            <button type="button" class="hol-mini-btn" id="holMiniAdd">新增放假日</button>
+          </div>
+          <div class="hol-mini-hint" id="holMiniHint"></div>
         </div>
       </section>
 
@@ -3049,7 +3081,7 @@ async function detectNewStaff(rosterEntries){
 }
 
 // 頁面載入時，先套用之前手動新增過的員工，再開始跟班表系統同步
-const adminConfigReady = loadAdminConfig();
+const adminConfigReady = loadAdminConfig().then(()=> loadHolidayCfg());
 adminConfigReady.then(loadExtraStaff).then(()=>{
   // 頁面載入時就開始同步（不擋住其他初始化流程，失敗也不影響本系統正常使用）
   syncRosterDirectory();
@@ -3154,11 +3186,96 @@ let _scheduleHintToken = 0; // 每次重畫登記畫面就加 1，舊的班表�
 const SITE_SKIP_WEEKEND = {
   "藥庫": true
 };
-function isOffDay(siteName, ym, d){
-  if(!SITE_SKIP_WEEKEND[siteName]) return false;
+/* ===== 國定假日免登記：系統管理「📅 國定假日」設定，存在 temp-log-holidays ===== */
+const HOLIDAY_CFG_KEY = 'temp-log-holidays';
+// 預設：行政院人事行政總處公告（115/12/25 行憲紀念日起、116 年全年；含補假）
+const DEFAULT_HOLIDAYS = [
+  ['2026-12-25','行憲紀念日'],
+  ['2027-01-01','開國紀念日'],
+  ['2027-02-04','春節（小年夜）'],['2027-02-05','除夕'],['2027-02-06','春節初一'],['2027-02-07','春節初二'],
+  ['2027-02-08','春節初三'],['2027-02-09','春節補假'],['2027-02-10','春節補假'],
+  ['2027-02-28','和平紀念日'],['2027-03-01','和平紀念日補假'],
+  ['2027-04-04','兒童節'],['2027-04-05','清明節'],['2027-04-06','兒童節補假'],
+  ['2027-04-30','勞動節補假'],['2027-05-01','勞動節'],
+  ['2027-06-09','端午節'],['2027-09-15','中秋節'],['2027-09-28','教師節'],
+  ['2027-10-10','國慶日'],['2027-10-11','國慶日補假'],
+  ['2027-10-25','臺灣光復暨金門古寧頭大捷紀念日'],
+  ['2027-12-24','行憲紀念日補假'],['2027-12-25','行憲紀念日'],
+  ['2027-12-31','開國紀念日補假（117 年元旦）']
+].map(([date, name]) => ({ date, name }));
+let HOLIDAYS = DEFAULT_HOLIDAYS.slice();   // 放假日
+let _holidayUserCfg = { added: [], removed: [] };
+let WORKDAYS = [];                         // 補班日（週六日但要上班）
+const SITE_SKIP_HOLIDAY = {};              // 哪些院區國定假日無人值班
+let _holidaySet = new Set(HOLIDAYS.map(h => h.date));
+let _workdaySet = new Set();
+function rebuildHolidaySets(){
+  _holidaySet = new Set(HOLIDAYS.map(h => h.date));
+  _workdaySet = new Set(WORKDAYS.map(h => h.date));
+}
+async function loadHolidayCfg(){
+  try{
+    if(!(typeof hasStorage === 'function' && hasStorage())) return;
+    const r = await window.storage.get(HOLIDAY_CFG_KEY, true);
+    const v = r && r.value ? JSON.parse(r.value) : null;
+    if(v && typeof v === 'object' && (Array.isArray(v.added) || Array.isArray(v.removed))){
+      // 內建清單 ＋ 管理員新增 － 管理員刪除（日後程式補上新年度時，自動合併）
+      const removed = new Set(v.removed || []);
+      const added = (v.added || []).filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(h.date));
+      HOLIDAYS = DEFAULT_HOLIDAYS.filter(h => !removed.has(h.date) && !added.some(a => a.date === h.date)).concat(added)
+        .sort((a,b)=> a.date.localeCompare(b.date));
+      _holidayUserCfg = { added, removed: [...removed] };
+    } else if(v && typeof v === 'object'){
+      if(Array.isArray(v.holidays)) HOLIDAYS = v.holidays.filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(h.date));
+      if(Array.isArray(v.workdays)) WORKDAYS = v.workdays.filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(h.date));
+      Object.keys(SITE_SKIP_HOLIDAY).forEach(k => delete SITE_SKIP_HOLIDAY[k]);
+      if(v.sites && typeof v.sites === 'object') Object.keys(v.sites).forEach(k => { SITE_SKIP_HOLIDAY[k] = !!v.sites[k]; });
+    }
+  }catch(e){ if(!String(e).includes('not found')) console.warn('讀取國定假日設定失敗：', e); }
+  rebuildHolidaySets();
+}
+function holidayNameOf(dateStr){ const h = HOLIDAYS.find(x => x.date === dateStr); return h ? (h.name || '國定假日') : ''; }
+// 這台冰箱有沒有勾「國定假日免登記」（系統管理 → 冰箱設定）
+function isHolidayOffFridge(siteName, id){
+  const c = FRIDGE_CFG[siteName];
+  return !!(c && c.defs && c.defs[id] && c.defs[id].holidayOff);
+}
+function isHolidayDate(ym, d){
+  const ds = `${ym}-${String(d).padStart(2,'0')}`;
+  return _holidaySet.has(ds) && !_workdaySet.has(ds);
+}
+// 這台冰箱有沒有勾「週六、日免登記」（系統管理 → 冰箱設定）；
+// 還沒逐台設定過的院區，沿用舊的院區設定（例如藥庫整個院區週六日無人值班）
+function isWeekendOffFridge(siteName, id){
+  const c = FRIDGE_CFG[siteName];
+  const def = c && c.defs && c.defs[id];
+  if(def && typeof def.weekendOff === 'boolean') return def.weekendOff;
+  return !!SITE_SKIP_WEEKEND[siteName];
+}
+function isWeekendDate(ym, d){
   const [y, m] = ym.split('-').map(Number);
   const wd = new Date(y, m - 1, Number(d)).getDay();
   return wd === 0 || wd === 6;
+}
+// 這一天這台冰箱為什麼可以不登記：'holiday'／'weekend'／''（要登記）
+function fridgeOffReason(siteName, id, ym, d){
+  const ds = `${ym}-${String(d).padStart(2,'0')}`;
+  if(_workdaySet.has(ds)) return '';                                  // 補班日照常登記
+  if(_holidaySet.has(ds) && isHolidayOffFridge(siteName, id)) return 'holiday';
+  if(isWeekendDate(ym, d) && isWeekendOffFridge(siteName, id)) return 'weekend';
+  return '';
+}
+function isFridgeOffDay(siteName, id, ym, d){ return !!fridgeOffReason(siteName, id, ym, d); }
+// 這一天這個院區是否「整天無人值班」：院區裡每一台冰箱這天都免登記
+function offDayReason(siteName, ym, d){
+  const ids = fridgeIdsFor(siteName, ym);
+  if(!ids.length) return '';
+  const rs = ids.map(id => fridgeOffReason(siteName, id, ym, d));
+  if(rs.some(r => !r)) return '';
+  return rs.includes('holiday') && isHolidayDate(ym, d) ? 'holiday' : 'weekend';
+}
+function isOffDay(siteName, ym, d){
+  return !!offDayReason(siteName, ym, d);
 }
 function getVaccineCheckerName(siteName){
   const id = SITE_VACCINE_CHECKER_ID[siteName];
@@ -4336,8 +4453,15 @@ async function renderDailyView(){
 
   // past-window note
   pastWindowNoteEl.style.display = 'none';
+  const _hOffNames = fridgeIdsFor(siteName, ym).filter(id => isFridgeOffDay(siteName, id, ym, day)).map(id => fridgeNameOf(siteName, id));
+  const _dayKind = isHolidayDate(ym, day) ? `國定假日（${holidayNameOf(`${ym}-${String(day).padStart(2,'0')}`)}）` : '週六、日';
   if(isOffDay(siteName, ym, day)){
-    pastWindowNoteEl.textContent = `ℹ 週六、日${siteName}無人值班，空白不算缺漏；如當天有人值班，仍可照常登記`;
+    const _why = offDayReason(siteName, ym, day) === 'holiday'
+      ? `這天是國定假日（${holidayNameOf(`${ym}-${String(day).padStart(2,'0')}`)}），` : '週六、日';
+    pastWindowNoteEl.textContent = `ℹ ${_why}${siteName}無人值班，空白不算缺漏；如當天有人值班，仍可照常登記`;
+    pastWindowNoteEl.style.display = 'block';
+  } else if(_hOffNames.length){
+    pastWindowNoteEl.textContent = `ℹ 這天是${_dayKind}：標示「免登記」的冰箱（${_hOffNames.join('、')}）可以不填，其他冰箱照常登記`;
     pastWindowNoteEl.style.display = 'block';
   } else if(isToday && shiftObj){
     const times = parseShiftTimes(shiftObj.label);
@@ -4367,6 +4491,8 @@ async function renderDailyView(){
     card.className = 'fridge-card';
     card.dataset.area = fridgeAreaOf(siteName, dailyFridgeIds[idx]);
     card.dataset.fid = dailyFridgeIds[idx];
+    const _optional = !isOffDay(siteName, ym, day) && isFridgeOffDay(siteName, dailyFridgeIds[idx], ym, day);
+    if(_optional) card.dataset.optional = '1';
     const color = FRIDGE_COLORS[idx % FRIDGE_COLORS.length];
     card.style.borderLeftColor = color.border;
     const title = document.createElement('div');
@@ -4374,6 +4500,12 @@ async function renderDailyView(){
     title.textContent = f;
     title.dataset.name = f;
     title.style.background = color.titleBg;
+    if(_optional){
+      const tag = document.createElement('span');
+      tag.className = 'holiday-off-tag';
+      tag.textContent = fridgeOffReason(siteName, dailyFridgeIds[idx], ym, day) === 'holiday' ? '🏖 國定假日免登記（可不填）' : '🏖 週六日免登記（可不填）';
+      title.appendChild(tag);
+    }
     card.appendChild(title);
 
     const body = document.createElement('div');
@@ -4766,6 +4898,7 @@ function isAreaSaved(row, area){
     const inArea = cs.map((c, i)=>({c, i})).filter(({c}) => c.dataset.area === area);
     if(!inArea.length) return !!(row.areaSaved && row.areaSaved[area]);
     return inArea.every(({c, i})=>{
+      if(c.dataset.optional === '1') return true;
       if(row.fridgeSigns && row.fridgeSigns[i] && row.fridgeSigns[i].name) return true;
       const a = c.dataset.fid ? fridgeAreaOn(site, c.dataset.fid, ds) : area;
       return !!(row.areaSaved && row.areaSaved[a]);
@@ -4817,12 +4950,13 @@ function updateAreaPillCounts(){
   const cards = [...fridgeCardsEl.querySelectorAll('.fridge-card')];
   bar.querySelectorAll('button[data-area]').forEach(b=>{
     const a = b.dataset.area;
-    const mine = cards.filter(c => c.dataset.area === a);
+    const mine = cards.filter(c => c.dataset.area === a && !(c.dataset.optional === '1' && cardSkippable(c)));
     const done = mine.filter(c => [...c.querySelectorAll('input[data-sub-key]')].every(i => i.value.trim() !== '')).length;
     const saved = isAreaSaved(_dailyLoadedRow, a) && mine.every(c => [...c.querySelectorAll('input[data-sub-key]')].every(i => i.value === (i.dataset.initial || '')));
     const st = b.querySelector('.st');
     st.className = 'st' + (saved ? ' ok' : '');
-    st.textContent = !mine.length ? '無冰箱' : `${saved ? '✓ ' : ''}${done}/${mine.length}`;
+    const _allOpt = !mine.length && cards.some(c => c.dataset.area === a);
+    st.textContent = _allOpt ? '免登記' : (!mine.length ? '無冰箱' : `${saved ? '✓ ' : ''}${done}/${mine.length}`);
     b.setAttribute('aria-label', `${a}，已填 ${done} 台，共 ${mine.length} 台${saved ? '，已登記' : ''}`);
   });
 }
@@ -4910,10 +5044,15 @@ function isDailyDirty(){
 }
 
 // 回傳尚未完成的項目；全部空陣列 = 可以送出
+// 國定假日免登記的冰箱：完全沒填就跳過；有填了就要填完整
+function cardSkippable(card){
+  return card.dataset.optional === '1' && [...card.querySelectorAll('input[data-sub-key]')].every(i => i.value.trim() === '');
+}
 function getDailyCompletion(){
   if(isPerFridgeSave(siteSelect.value)) return getPerFridgeCompletion();
   const res = { emptyCount:0, invalidCount:0, logicError:false, missingReason:false, missingHandling:false };
-  fridgeCardsEl.querySelectorAll('.fridge-card:not(.area-hidden) input[data-sub-key]').forEach(inp=>{
+  [...fridgeCardsEl.querySelectorAll('.fridge-card:not(.area-hidden)')].filter(c => !cardSkippable(c))
+    .flatMap(c => [...c.querySelectorAll('input[data-sub-key]')]).forEach(inp=>{
     const v = inp.value.trim();
     if(v === '') res.emptyCount++;
     else if(!/^-?\d+(\.\d+)?$/.test(v)) res.invalidCount++;
@@ -5337,7 +5476,7 @@ async function confirmDailySave(){
     // 同時記下「每台冰箱」是誰登記的：之後冰箱搬到別的位置，登記人也不會消失
     const fsAll = Object.assign({}, existingRow.fridgeSigns || {});
     [...fridgeCardsEl.querySelectorAll('.fridge-card')].forEach((c, i)=>{
-      if(c.dataset.area === curArea) fsAll[i] = { name: staffName, at: data.rows[day].savedAt };
+      if(c.dataset.area === curArea && !cardSkippable(c)) fsAll[i] = { name: staffName, at: data.rows[day].savedAt };
     });
     data.rows[day].fridgeSigns = fsAll;
     const names = siteAreas(siteName).map(a => areaSigns[a]).filter(Boolean);
@@ -5547,7 +5686,9 @@ function isWeekComplete(site, shiftDatas, startDay, endDay, siteName, ym, onlyFr
       if(!row.temps || row.temps.length !== site.fridges.length) return false;
 
       let rowAbnormal = false;
-      const tempsToCheck = (onlyFridgeIdx !== undefined) ? [row.temps[onlyFridgeIdx]] : row.temps;
+      const _wIds = (siteName && ym) ? fridgeIdsFor(siteName, ym) : [];
+      const _idxs = (onlyFridgeIdx !== undefined) ? [onlyFridgeIdx] : row.temps.map((_, i) => i);
+      const tempsToCheck = _idxs.filter(i => !(siteName && ym && _wIds[i] && isFridgeOffDay(siteName, _wIds[i], ym, d))).map(i => row.temps[i]);
       for(const t of tempsToCheck){
         if(!t || t.min === '' || t.now === '' || t.max === '' || t.min == null || t.now == null || t.max == null){
           return false;
@@ -5791,7 +5932,7 @@ async function renderMonthlyFeed(){
           const v = t ? (t[sf.key] || '') : '';
           if(v === ''){
             td.className = 'feed-empty';
-            td.textContent = '—';
+            td.textContent = (!isOffDay(siteName, ym, d) && isFridgeOffDay(siteName, feedIds[idx], ym, d)) ? '休' : '—';
           } else {
             td.textContent = v;
             if(isTempOutOfRange(v, sf.key)) td.className = 'feed-out-of-range';
@@ -5801,7 +5942,7 @@ async function renderMonthlyFeed(){
       });
 
       // 這個時段（目前顯示的冰箱）有沒有漏登
-      const _emptyN = feedIdx.filter(i => { const t = row && row.temps && row.temps[i];
+      const _emptyN = feedIdx.filter(i => { if(isFridgeOffDay(siteName, feedIds[i], ym, d)) return false; const t = row && row.temps && row.temps[i];
         return !t || !['min','now','max'].some(k => String(t[k] || '').trim() !== ''); }).length;
       const _missed = _emptyN > 0 && slotOverdue(d, shift);
       if(_missed){
@@ -6067,7 +6208,8 @@ async function checkMonthComplete(siteName, ym){
       if(isOffDay(siteName, ym, d)) continue;
       const row = data && data.rows && data.rows[d];
       if(!row) return false;
-      const hasTemps = (row.temps || []).every(t=> t && t.min && t.now && t.max);
+      const _mIds = fridgeIdsFor(siteName, ym);
+      const hasTemps = (row.temps || []).every((t, i)=> (_mIds[i] && isFridgeOffDay(siteName, _mIds[i], ym, d)) || (t && t.min && t.now && t.max));
       if(!hasTemps) return false;
     }
   }
@@ -6329,7 +6471,7 @@ async function buildPdfArea(){
 
     for(let d=1; d<=numDaysInMonth; d++){
       const day = String(d);
-      html += `<tr><td>${day}${isOffDay(siteName, ym, d) ? '<span style="font-size:7pt;color:#b3261e;margin-left:2px;">休</span>' : ''}</td>`;
+      html += `<tr><td>${day}${isFridgeOffDay(siteName, pdfFridgeIds[fridgeIdx], ym, d) ? '<span style="font-size:7pt;color:#b3261e;margin-left:2px;">休</span>' : ''}</td>`;
 
       site.shifts.forEach(shift=>{
         const shiftData = shiftDataMap[shift.key];
@@ -7326,10 +7468,131 @@ async function sendTestMail(){
   }catch(e){ hint.textContent = '⚠ 無法連到寄信程式，請確認網址是否正確。'; }
 }
 
+let _holidayDraft = null;
+function renderHolidayCard(){
+  const listEl = document.getElementById('holidayList');
+  if(!listEl) return;
+  if(!_holidayDraft) _holidayDraft = { holidays: HOLIDAYS.map(h=>({...h})), workdays: WORKDAYS.map(h=>({...h})), sites: { ...SITE_SKIP_HOLIDAY } };
+  const d = _holidayDraft;
+  const items = d.holidays.map(h=>({...h, type:'off'})).concat(d.workdays.map(h=>({...h, type:'work'})))
+    .sort((a,b)=> a.date.localeCompare(b.date));
+  const today = todayDateValue();
+  listEl.innerHTML = items.length ? '' : '<div class="admin-form-hint">目前沒有假日資料。</div>';
+  items.forEach(it=>{
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:5px 8px;border-bottom:1px solid #eef1f5;font-size:14px;' + (it.date < today ? 'opacity:.55;' : '');
+    const [y, m, dd] = it.date.split('-').map(Number);
+    const wd = '日一二三四五六'[new Date(y, m-1, dd).getDay()];
+    row.innerHTML = `<span style="min-width:150px;font-variant-numeric:tabular-nums;">${y-1911}/${m}/${dd}（${wd}）</span>`
+      + `<span style="flex:1;">${escapeHtml(it.name || '')}</span>`
+      + `<span style="font-size:12px;padding:2px 8px;border-radius:10px;${it.type==='work' ? 'background:#fff3cd;color:#8a5a00;">補班' : 'background:#e7f1fb;color:#1b4f8f;">放假'}</span>`;
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'admin-ghost-btn'; del.textContent = '刪除'; del.style.padding = '2px 10px';
+    del.addEventListener('click', ()=>{
+      const arr = it.type === 'work' ? d.workdays : d.holidays;
+      const i = arr.findIndex(x => x.date === it.date); if(i >= 0) arr.splice(i, 1);
+      renderHolidayCard();
+    });
+    row.appendChild(del);
+    listEl.appendChild(row);
+  });
+}
+function addHolidayFromForm(){
+  const hint = document.getElementById('holidayHint');
+  const date = document.getElementById('holidayDateInput').value;
+  const name = document.getElementById('holidayNameInput').value.trim();
+  const type = document.getElementById('holidayTypeSel').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ hint.textContent = '⚠ 請先選擇日期'; return; }
+  const d = _holidayDraft;
+  d.holidays = d.holidays.filter(x => x.date !== date);
+  d.workdays = d.workdays.filter(x => x.date !== date);
+  (type === 'work' ? d.workdays : d.holidays).push({ date, name: name || (type === 'work' ? '補班日' : '放假日') });
+  document.getElementById('holidayDateInput').value = '';
+  document.getElementById('holidayNameInput').value = '';
+  hint.textContent = '已加入清單，記得按「儲存假日設定」。';
+  renderHolidayCard();
+}
+async function saveHolidayCfg(){
+  const hint = document.getElementById('holidayHint');
+  const d = _holidayDraft;
+  const payload = { holidays: d.holidays, workdays: d.workdays, sites: d.sites, updatedAt: new Date().toISOString(), updatedBy: currentUser ? currentUser.id : '' };
+  try{
+    await storageSetWithRetry(HOLIDAY_CFG_KEY, JSON.stringify(payload));
+    HOLIDAYS = d.holidays.map(h=>({...h})); WORKDAYS = d.workdays.map(h=>({...h}));
+    Object.keys(SITE_SKIP_HOLIDAY).forEach(k => delete SITE_SKIP_HOLIDAY[k]);
+    Object.assign(SITE_SKIP_HOLIDAY, d.sites);
+    rebuildHolidaySets();
+    _holidayDraft = null; renderHolidayCard();
+    hint.textContent = '✓ 已儲存假日設定。';
+    try{ refreshAll(); }catch(e){}
+  }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
+}
+
+function renderHolidayMini(){
+  const box = document.getElementById('holMiniYears');
+  if(!box) return;
+  const today = todayDateValue();
+  const byYear = {};
+  HOLIDAYS.forEach(h => { (byYear[h.date.slice(0,4)] = byYear[h.date.slice(0,4)] || []).push(h); });
+  box.innerHTML = '';
+  Object.keys(byYear).sort().forEach(y=>{
+    const det = document.createElement('details');
+    const list = byYear[y].sort((a,b)=> a.date.localeCompare(b.date));
+    det.innerHTML = `<summary>${y} 年（${list.length} 天）— 點此展開</summary>`;
+    const ul = document.createElement('ul');
+    list.forEach(h=>{
+      const [yy, mm, dd] = h.date.split('-').map(Number);
+      const wd = '日一二三四五六'[new Date(yy, mm-1, dd).getDay()];
+      const li = document.createElement('li');
+      if(h.date < today) li.className = 'past';
+      li.innerHTML = `<span class="d">${yy-1911}/${mm}/${dd}（${wd}）</span><span class="n">${escapeHtml(h.name || '')}</span>`;
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = '✕ 刪除';
+      del.addEventListener('click', ()=> removeHolidayMini(h.date, h.name));
+      li.appendChild(del);
+      ul.appendChild(li);
+    });
+    det.appendChild(ul);
+    box.appendChild(det);
+  });
+}
+async function persistHolidayMini(){
+  await storageSetWithRetry(HOLIDAY_CFG_KEY, JSON.stringify({ added: _holidayUserCfg.added, removed: _holidayUserCfg.removed,
+    updatedAt: new Date().toISOString(), updatedBy: currentUser ? currentUser.id : '' }));
+}
+async function addHolidayMini(){
+  const hint = document.getElementById('holMiniHint');
+  const date = document.getElementById('holMiniDate').value;
+  const name = document.getElementById('holMiniName').value.trim() || '放假日';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ hint.textContent = '⚠ 請先選擇日期'; return; }
+  await loadHolidayCfg();
+  if(HOLIDAYS.some(h => h.date === date)){ hint.textContent = '這一天已經在清單裡了。'; return; }
+  _holidayUserCfg.added = _holidayUserCfg.added.filter(h => h.date !== date).concat([{ date, name }]);
+  _holidayUserCfg.removed = _holidayUserCfg.removed.filter(d => d !== date);
+  try{
+    await persistHolidayMini(); await loadHolidayCfg();
+    document.getElementById('holMiniDate').value = ''; document.getElementById('holMiniName').value = '';
+    hint.textContent = `✓ 已新增 ${date.slice(5).replace('-','/')} ${name}`;
+    renderHolidayMini(); try{ refreshAll(); }catch(e){}
+  }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
+}
+async function removeHolidayMini(date, name){
+  if(!confirm(`確定要把 ${date}（${name || ''}）從國定假日清單刪除嗎？\n刪除後，這天勾選「假日免登記」的冰箱也要登記。`)) return;
+  const hint = document.getElementById('holMiniHint');
+  await loadHolidayCfg();
+  _holidayUserCfg.added = _holidayUserCfg.added.filter(h => h.date !== date);
+  if(DEFAULT_HOLIDAYS.some(h => h.date === date) && !_holidayUserCfg.removed.includes(date)) _holidayUserCfg.removed.push(date);
+  try{
+    await persistHolidayMini(); await loadHolidayCfg();
+    hint.textContent = `已刪除 ${date.slice(5).replace('-','/')} ${name || ''}`;
+    renderHolidayMini(); try{ refreshAll(); }catch(e){}
+  }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
+}
+
 function openAdminPanel(){
   if(!isCurrentUserAdmin()) return;
   renderAdminPanel();
   renderMailCard();
+  _holidayDraft = null; loadHolidayCfg().then(renderHolidayMini);
   adminOverlayEl.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -7353,6 +7616,17 @@ document.addEventListener('keydown', e=>{
 });
 document.getElementById('adminAddBtn').addEventListener('click', addAdmin);
 document.getElementById('mailSaveBtn').addEventListener('click', saveMailCfg);
+document.getElementById('holMiniAdd').addEventListener('click', addHolidayMini);
+// 舊版大區塊已移除；以下按鈕不存在時不綁定
+if(document.getElementById('holidayAddBtn')) document.getElementById('holidayAddBtn').addEventListener('click', addHolidayFromForm);
+if(document.getElementById('holidaySaveBtn')) document.getElementById('holidaySaveBtn').addEventListener('click', saveHolidayCfg);
+if(document.getElementById('holidayDefaultBtn')) document.getElementById('holidayDefaultBtn').addEventListener('click', ()=>{
+  const d = _holidayDraft; if(!d) return;
+  let n = 0;
+  DEFAULT_HOLIDAYS.forEach(h=>{ if(!d.holidays.some(x => x.date === h.date)){ d.holidays.push({...h}); n++; } });
+  document.getElementById('holidayHint').textContent = n ? `已補上 ${n} 天，記得按「儲存假日設定」。` : '116 年國定假日都已在清單中。';
+  renderHolidayCard();
+});
 document.getElementById('mailTestBtn').addEventListener('click', sendTestMail);
 document.getElementById('adminAddInput').addEventListener('input', updateAdminAddHint);
 document.getElementById('adminAddInput').addEventListener('keydown', e=>{ if(e.key === 'Enter') addAdmin(); });
@@ -7381,7 +7655,7 @@ function thisYm(){ const d = new Date(); return `${d.getFullYear()}-${String(d.g
 function fridgeDraftFromConfig(site){
   const eff = document.getElementById('fridgeEffectiveSel').value || ymAdd(thisYm(), 1);
   return { site, areas: [...siteAreas(site)], perFridgeSave: isPerFridgeSave(site),
-    items: fridgeIdsFor(site, eff).map(id => ({ id, name: fridgeNameOf(site, id), vaccine: isVaccineFridge(site, id), area: fridgeAreaOf(site, id), isNew:false })) };
+    items: fridgeIdsFor(site, eff).map(id => ({ id, name: fridgeNameOf(site, id), vaccine: isVaccineFridge(site, id), weekendOff: isWeekendOffFridge(site, id), holidayOff: isHolidayOffFridge(site, id), area: fridgeAreaOf(site, id), isNew:false })) };
 }
 
 function renderFridgeAdmin(){
@@ -7429,6 +7703,24 @@ function renderFridgeAdmin(){
     vacCb.type = 'checkbox'; vacCb.checked = !!it.vaccine;
     vacCb.addEventListener('change', ()=>{ it.vaccine = vacCb.checked; updateFridgeHint(); });
     vac.append(vacCb, document.createTextNode('曲線圖'));
+    const hol = document.createElement('label');
+    hol.className = 'fridge-vac-toggle';
+    hol.title = '勾選後，這台冰箱在下方「國定假日清單」的日子可以不登記，空白不算缺漏';
+    const holCb = document.createElement('input');
+    holCb.type = 'checkbox'; holCb.checked = !!it.holidayOff;
+    holCb.addEventListener('change', ()=>{ it.holidayOff = holCb.checked; updateFridgeHint(); });
+    hol.append(holCb, document.createTextNode('國定假日'));
+    const wk = document.createElement('label');
+    wk.className = 'fridge-vac-toggle';
+    wk.title = '勾選後，這台冰箱週六、日無人值班可以不登記，空白不算缺漏（補班日照常登記）';
+    const wkCb = document.createElement('input');
+    wkCb.type = 'checkbox'; wkCb.checked = !!it.weekendOff;
+    wkCb.addEventListener('change', ()=>{ it.weekendOff = wkCb.checked; updateFridgeHint(); });
+    wk.append(wkCb, document.createTextNode('週六、週日'));
+    const offLine = document.createElement('div');
+    offLine.className = 'fridge-off-line';
+    const offLab = document.createElement('span'); offLab.className = 'fridge-off-label'; offLab.textContent = '假日免登記';
+    offLine.append(offLab, wk, hol);
     const up = document.createElement('button'); up.type='button'; up.className='fridge-mini-btn'; up.textContent='↑';
     up.setAttribute('aria-label','往上移'); up.disabled = i === 0;
     up.addEventListener('click', ()=>{ [_fridgeDraft.items[i-1], _fridgeDraft.items[i]] = [_fridgeDraft.items[i], _fridgeDraft.items[i-1]]; renderFridgeAdmin(); });
@@ -7448,7 +7740,7 @@ function renderFridgeAdmin(){
       draftAreas.forEach(a=>{ const o = document.createElement('option'); o.value = a; o.textContent = a; if(a === it.area) o.selected = true; areaSel.appendChild(o); });
       areaSel.addEventListener('change', ()=>{ it.area = areaSel.value; updateFridgeHint(); });
     }
-    row.append(no, inp, areaSel, vac, up, down, del);
+    row.append(no, inp, areaSel, vac, up, down, del, offLine);
     list.appendChild(row);
   });
   // 已移除（之前用過、現在不在清單）的冰箱：提示可以加回來
@@ -7481,6 +7773,7 @@ function fridgeDraftDirty(){
   if((_fridgeDraft.areas || []).join('|') !== siteAreas(site).join('|')) return true;
   if(!!_fridgeDraft.perFridgeSave !== isPerFridgeSave(site)) return true;
   return _fridgeDraft.items.some(x => x.name.trim() !== fridgeNameOf(site, x.id) || !!x.vaccine !== isVaccineFridge(site, x.id) ||
+    !!x.holidayOff !== isHolidayOffFridge(site, x.id) || !!x.weekendOff !== isWeekendOffFridge(site, x.id) ||
     ((_fridgeDraft.areas || []).length >= 2 && x.area !== fridgeAreaOf(site, x.id)));
 }
 
@@ -7513,6 +7806,14 @@ function updateFridgeHint(){
   const vacOn = _fridgeDraft.items.filter(x => x.vaccine && !isVaccineFridge(site, x.id)).map(x => x.name.trim());
   const vacOff = _fridgeDraft.items.filter(x => !x.vaccine && isVaccineFridge(site, x.id) && before.includes(x.id)).map(x => x.name.trim());
   if(vacOn.length) parts.push(`加上曲線圖 ${vacOn.join('、')}`);
+  const holOn = _fridgeDraft.items.filter(x => x.holidayOff && !isHolidayOffFridge(site, x.id)).map(x => x.name.trim());
+  const holOff = _fridgeDraft.items.filter(x => !x.holidayOff && isHolidayOffFridge(site, x.id)).map(x => x.name.trim());
+  if(holOn.length) parts.push(`國定假日免登記 ${holOn.join('、')}`);
+  const wkOn = _fridgeDraft.items.filter(x => x.weekendOff && !isWeekendOffFridge(site, x.id)).map(x => x.name.trim());
+  const wkOff = _fridgeDraft.items.filter(x => !x.weekendOff && isWeekendOffFridge(site, x.id)).map(x => x.name.trim());
+  if(wkOn.length) parts.push(`週六日免登記 ${wkOn.join('、')}`);
+  if(wkOff.length) parts.push(`取消週六日免登記 ${wkOff.join('、')}`);
+  if(holOff.length) parts.push(`取消假日免登記 ${holOff.join('、')}`);
   if(!!_fridgeDraft.perFridgeSave !== isPerFridgeSave(site)) parts.push(_fridgeDraft.perFridgeSave ? '改為每台填完就可以儲存' : '改為全部填完才能儲存');
   if((_fridgeDraft.areas || []).join('|') !== siteAreas(site).join('|')) parts.push(`位置選項改為 ${(_fridgeDraft.areas || []).join('／') || '（不分區）'}`);
   if((_fridgeDraft.areas || []).length >= 2){
@@ -7554,6 +7855,8 @@ async function saveFridgeConfig(){
     if(!c.defs[x.id]) c.defs[x.id] = { name: x.name.trim() };
     else c.defs[x.id].name = x.name.trim();
     c.defs[x.id].vaccine = !!x.vaccine;
+    c.defs[x.id].holidayOff = !!x.holidayOff;
+    c.defs[x.id].weekendOff = !!x.weekendOff;
     if((_fridgeDraft.areas || []).length >= 2){
       const oldArea = prev.defs && prev.defs[x.id] ? fridgeAreaOfDef(prev, x.id) : '';
       if(oldArea && oldArea !== x.area){
@@ -7597,7 +7900,7 @@ document.getElementById('fridgeAddBtn').addEventListener('click', ()=>{
   const inp = document.getElementById('fridgeAddName');
   const name = inp.value.trim();
   if(!name){ inp.focus(); return; }
-  _fridgeDraft.items.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), name, vaccine:false, area: (_fridgeDraft.areas || [])[0] || '', isNew:true });
+  _fridgeDraft.items.push({ id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), name, vaccine:false, weekendOff: !!SITE_SKIP_WEEKEND[_fridgeDraft.site], holidayOff:false, area: (_fridgeDraft.areas || [])[0] || '', isNew:true });
   inp.value = '';
   renderFridgeAdmin();
 });
@@ -7742,14 +8045,15 @@ async function renderVaccineCharts(siteName, site, ym, shiftDatas){
   const checkerId = SITE_VACCINE_CHECKER_ID[siteName];
   const checkerName = getVaccineCheckerName(siteName);
   const stampTitle = checkerId ? getStampInfo(checkerId).title : '藥師';
-  const offDays = [];
-  for(let d = 1; d <= numDays; d++) offDays.push(isOffDay(siteName, ym, d));
   // 曲線圖只畫上午、下午（中午、大夜的資料仍在表格裡）
   const chartShifts = site.shifts.filter(sh => sh.key === 'am' || sh.key === 'pm');
 
   vacIdx.forEach(fIdx=>{
     const fid = ids[fIdx];
     const fChecks = vChecks[fid] || {};
+    // 這台冰箱哪幾天免登記（週六日／國定假日，依冰箱設定）
+    const offDays = [];
+    for(let d = 1; d <= numDays; d++) offDays.push(isFridgeOffDay(siteName, fid, ym, d));
     const stamps = [];
     // 疫苗冰箱印章：依「日曆週」（週一～週日）分週，印章蓋在該週最後一個上班日
     const [cy, cm] = ym.split('-').map(Number);
@@ -7760,8 +8064,8 @@ async function renderVaccineCharts(siteName, site, ym, shiftDatas){
     }
     weeks.forEach(([startDay, endDay], wi)=>{
       let anchorDay = endDay;
-      while(anchorDay > startDay && isOffDay(siteName, ym, anchorDay)) anchorDay--;
-      if(isOffDay(siteName, ym, anchorDay)) return; // 整週都是週六日（例如月初只有一個星期日）：不需要蓋章
+      while(anchorDay > startDay && isFridgeOffDay(siteName, fid, ym, anchorDay)) anchorDay--;
+      if(isFridgeOffDay(siteName, fid, ym, anchorDay)) return; // 整週都是週六日（例如月初只有一個星期日）：不需要蓋章
       const key = 'cw' + startDay;
       const saved = fChecks[key];
       let state = 'other';
@@ -7909,9 +8213,7 @@ function renderRoleAdmin(){
     row.innerHTML = `<div class="role-site-name">${escapeHtml(site)}</div>
       <label class="role-field"><span>組長</span><select class="admin-select" data-role="lead">${staffOptionsHtml(_roleDraft.lead[site])}</select></label>
       <label class="role-field"><span>週檢核者</span><select class="admin-select" data-role="checker">${staffOptionsHtml(_roleDraft.checker[site])}</select></label>
-      <label class="role-field"><span>疫苗冰箱週檢核者（印章）</span><select class="admin-select" data-role="vaccine">${staffOptionsHtml(_roleDraft.vaccine[site])}</select></label>
-      <label class="role-weekend"><input type="checkbox" ${_roleDraft.skipWeekend[site] ? 'checked' : ''}> 週六、日無人值班（空白不算缺漏）</label>`;
-    row.querySelector('.role-weekend input').addEventListener('change', e=>{ _roleDraft.skipWeekend[site] = e.target.checked; });
+      <label class="role-field"><span>疫苗冰箱週檢核者（印章）</span><select class="admin-select" data-role="vaccine">${staffOptionsHtml(_roleDraft.vaccine[site])}</select></label>`;
     row.querySelectorAll('select').forEach(sel=>{
       sel.addEventListener('change', ()=>{ _roleDraft[sel.dataset.role][site] = sel.value; renderRoleAdmin(); });
     });
