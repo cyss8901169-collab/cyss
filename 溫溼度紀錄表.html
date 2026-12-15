@@ -408,6 +408,9 @@
   .floor-bar button.active { background:#1e3a5f; border-color:#1e3a5f; color:white; box-shadow:0 2px 6px rgba(30,58,95,.25); }
   .floor-bar button.active .fb-sub { color:#dbe4f0; }
   .floor-bar button.empty { cursor:default; opacity:.6; border-style:dashed; }
+  #monthTopBar { position:sticky; top:150px; z-index:85; background:white; border-radius:12px 12px 0 0; border-bottom:1.5px solid var(--gray-100); padding-bottom:2px; box-shadow:0 3px 8px rgba(0,0,0,0.05); }
+  .month-floor-bar { padding:10px 12px 0; margin-bottom:6px; }
+  .month-miss-banner { margin:8px 12px 10px; max-height:30vh; overflow-y:auto; background:var(--red); color:white; border-radius:10px; padding:10px 14px; }
   .today-fields.four .field-group label { font-size: 11px; white-space: nowrap; }
   @media (max-width: 360px) { .today-fields.four { grid-template-columns: repeat(2, 1fr); } }
   .field-group label {
@@ -649,7 +652,10 @@
     font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; }
   .adm-tab.active { background:var(--teal); border-color:var(--teal); color:white; }
   .dept-edit-list { border:1px solid var(--gray-200); border-radius:10px; overflow:hidden; }
-  .dept-edit-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--gray-100); }
+  .dept-edit-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--gray-100); flex-wrap:wrap; }
+  .dept-edit-row .off-opts { flex:1 0 100%; display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding-left:30px; font-size:12.5px; color:var(--gray-700); }
+  .dept-edit-row .off-opts > span { font-weight:700; color:var(--gray-500); }
+  .dept-edit-row .off-opts label { display:flex; align-items:center; gap:5px; cursor:pointer; }
   .dept-edit-row:last-child { border-bottom:none; }
   .dept-edit-row .num { width:22px; text-align:center; font-weight:700; color:var(--gray-500); font-variant-numeric:tabular-nums; }
   .dept-edit-row .adm-input { flex:1; min-width:0; }
@@ -1094,6 +1100,7 @@
 
     <!-- Main table -->
     <div class="table-card">
+      <div id="monthTopBar" style="display:none"></div>
       <div class="table-wrap" id="mainTableWrap">
         <table>
           <thead id="mainThead">
@@ -1209,7 +1216,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-10b</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-15g</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1278,7 +1285,7 @@
     <!-- 登記地點 -->
     <div class="adm-section">
       <h3>📍 登記地點設定</h3>
-      <div class="adm-desc">設定每個院區要登記哪些地點，以及顯示順序。標準一律為溫度 ≦25℃、溼度 ≦65%。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。第 1 個原始地點為主地點（月底核定存在它底下），不可移除。<br>先在「樓層選項」加入 1F、B1 等，再替每個地點選樓層：同一院區有兩個以上樓層時，登記畫面上方會出現樓層選單，同仁先選樓層再登記該樓層的地點；選「不分」的地點每個樓層都會顯示。</div>
+      <div class="adm-desc">設定每個院區要登記哪些地點，以及顯示順序。標準一律為溫度 ≦25℃、溼度 ≦65%。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。第 1 個原始地點為主地點（月底核定存在它底下），不可移除。<br>先在「樓層選項」加入 1F、B1 等，再替每個地點選樓層：同一院區有兩個以上樓層時，登記畫面上方會出現樓層選單，同仁先選樓層再登記該樓層的地點；選「不分」的地點每個樓層都會顯示。<br>每個地點可勾選「假日免登記」：勾「週六、週日」或「國定假日」的地點，這些日子沒登記不算缺漏，週檢核、月底核定照常可簽（假日設定按儲存後立即生效，不受生效月份影響）。</div>
       <div class="adm-tabs" id="admDeptTabs"></div>
       <div class="adm-row" style="margin-bottom:10px">
         <span style="font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap">樓層選項：</span>
@@ -1303,6 +1310,7 @@
         <button class="adm-btn ghost" onclick="adminDeptReset()">復原未儲存的修改</button>
         <span id="admDeptDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
       </div>
+      <div id="admHolidays" style="margin-top:14px"></div>
     </div>
 
     <!-- 開始登記日期 -->
@@ -1663,16 +1671,56 @@ function ensureCloudConfig() {
 const MIN_TEMP_CAMPUSES = ['store'];
 function usesMinTemp(campus) { return MIN_TEMP_CAMPUSES.includes(campus || currentArea.split('_')[0]); }
 
-// ══════════ 週末不需登記的院區 ══════════
-// 藥庫週六、週日沒有人上班：這兩天沒登記不算缺漏，週檢核與月底核定照常可以簽。
-// 週末若有人登記，資料一樣會保存並顯示。
-const WEEKEND_OFF_CAMPUSES = ['store'];
-function isOffDay(campus, ym, day) {
-  if(!WEEKEND_OFF_CAMPUSES.includes(campus)) return false;
+// ══════════ 假日免登記 ══════════
+// 每個登記地點可在「系統管理 → 登記地點設定」勾選「週六、週日免登記」「國定假日免登記」（存在地點的 offWeekend／offHoliday）。
+// 地點沒設定時，沿用院區的設定（舊版存在 config_depts.offDays），再沒有就用下面的預設。
+// 免登記的日子沒登記不算缺漏，週檢核與月底核定照常可以簽；如果有人登記，資料一樣會保存並顯示。
+// 設定存在雲端 config_depts.offDays；沒設定時用下面的預設（藥庫：週末＋國定假日免登記）。
+const OFF_DAYS_DEFAULT = { douliu: { weekend:false, holiday:false }, huwei: { weekend:false, holiday:false }, store: { weekend:true, holiday:true } };
+let OFF_DAYS = JSON.parse(JSON.stringify(OFF_DAYS_DEFAULT));
+// 國定假日（依行政院人事行政總處公告的政府行政機關辦公日曆表，含補假日；115 年起不再有補班）
+// 管理員可在系統管理增減（例如颱風假），存在雲端 config_depts.holidays
+const HOLIDAYS_DEFAULT = {
+  '2026-01-01':'元旦',
+  '2026-02-14':'春節','2026-02-15':'春節（小年夜）','2026-02-16':'春節（除夕）','2026-02-17':'春節（初一）','2026-02-18':'春節（初二）','2026-02-19':'春節（初三）','2026-02-20':'春節（補假）','2026-02-21':'春節','2026-02-22':'春節',
+  '2026-02-27':'和平紀念日（補假）','2026-02-28':'和平紀念日',
+  '2026-04-03':'兒童節（補假）','2026-04-04':'兒童節','2026-04-05':'清明節','2026-04-06':'清明節（補假）',
+  '2026-05-01':'勞動節','2026-06-19':'端午節','2026-09-25':'中秋節','2026-09-28':'教師節',
+  '2026-10-09':'國慶日（補假）','2026-10-10':'國慶日','2026-10-25':'臺灣光復節','2026-10-26':'臺灣光復節（補假）',
+  '2026-12-25':'行憲紀念日',
+  '2027-01-01':'元旦',
+  '2027-02-04':'春節（小年夜）','2027-02-05':'春節（除夕）','2027-02-06':'春節（初一）','2027-02-07':'春節（初二）','2027-02-08':'春節（初三）','2027-02-09':'春節（補假）','2027-02-10':'春節（補假）',
+  '2027-02-28':'和平紀念日','2027-03-01':'和平紀念日（補假）',
+  '2027-04-04':'兒童節','2027-04-05':'清明節','2027-04-06':'兒童節（補假）',
+  '2027-04-30':'勞動節（補假）','2027-05-01':'勞動節','2027-06-09':'端午節','2027-09-15':'中秋節','2027-09-28':'教師節',
+  '2027-10-10':'國慶日','2027-10-11':'國慶日（補假）','2027-10-25':'臺灣光復節',
+  '2027-12-24':'行憲紀念日（補假）','2027-12-25':'行憲紀念日','2027-12-31':'元旦（補假）'
+};
+let HOLIDAYS = { ...HOLIDAYS_DEFAULT };
+function offCfg(campus) { return OFF_DAYS[campus] || { weekend:false, holiday:false }; }
+// 某地點的假日設定（dept 可以是地點物件或 key；沒給時用目前畫面的地點）
+function deptOffCfg(campus, dept) {
+  if(!dept || typeof dept === 'string') {
+    const key = typeof dept === 'string' ? dept : (currentArea.split('_')[0] === campus ? currentArea.split('_').slice(1).join('_') : '');
+    dept = (CAMPUS_DEPTS[campus] || []).find(d => d.key === key);
+  }
+  const c = offCfg(campus);
+  return {
+    weekend: dept && typeof dept.offWeekend === 'boolean' ? dept.offWeekend : !!c.weekend,
+    holiday: dept && typeof dept.offHoliday === 'boolean' ? dept.offHoliday : !!c.holiday
+  };
+}
+// 免登記的原因：'週六'／'週日'／國定假日名稱；需要登記時回傳空字串
+function offDayReason(campus, ym, day, dept) {
+  const cfg = deptOffCfg(campus, dept);
+  const ymd = ym + '-' + String(day).padStart(2,'0');
+  if(cfg.holiday && HOLIDAYS[ymd]) return HOLIDAYS[ymd];
   const [y, m] = ym.split('-').map(Number);
   const wd = new Date(y, m - 1, day).getDay();
-  return wd === 0 || wd === 6;
+  if(cfg.weekend && (wd === 0 || wd === 6)) return '週' + '日一二三四五六'[wd];
+  return '';
 }
+function isOffDay(campus, ym, day, dept) { return !!offDayReason(campus, ym, day, dept); }
 function weekdayLabel(ym, day) {
   const [y, m] = ym.split('-').map(Number);
   return '日一二三四五六'[new Date(y, m - 1, day).getDay()];
@@ -1746,6 +1794,9 @@ function applyDeptConfig(data) {
   if(!data || !data.campuses) return;
   DEPT_FLOORS = data.floors ? JSON.parse(JSON.stringify(data.floors)) : {};
   DEPT_ORDERS = data.orders ? JSON.parse(JSON.stringify(data.orders)) : {};
+  OFF_DAYS = JSON.parse(JSON.stringify(OFF_DAYS_DEFAULT));
+  if(data.offDays) Object.keys(data.offDays).forEach(c => { OFF_DAYS[c] = { weekend: !!data.offDays[c].weekend, holiday: !!data.offDays[c].holiday }; });
+  HOLIDAYS = data.holidays && typeof data.holidays === 'object' ? { ...data.holidays } : { ...HOLIDAYS_DEFAULT };
   Object.keys(CAMPUS_DEPTS).forEach(c => {
     const list = data.campuses[c];
     if(Array.isArray(list) && list.length) CAMPUS_DEPTS[c] = list.map(d => ({ ...d }));
@@ -2071,7 +2122,7 @@ function getSupervisorBlock() {
     const range = deptRange(dept, currentMonth); // 新增或停用的地點，只要求範圍內的日期
     if(range) {
       for(let d = range.from; d <= Math.min(range.to, checkUpTo); d++) {
-        if(isOffDay(campus, currentMonth, d)) continue; // 週末不需登記
+        if(isOffDay(campus, currentMonth, d, dept)) continue; // 假日免登記
         if(!log[d]?.AM?.signedBy) missingSlots++;
         if(!log[d]?.PM?.signedBy) missingSlots++;
       }
@@ -2230,7 +2281,7 @@ function signChecker(week, areaKey) {
   const fromDay = ckRange ? Math.max(weekStart, ckRange.from) : weekStart;
   const toDay = ckRange ? Math.min(weekEnd, ckRange.to) : weekEnd;
   for(let d = fromDay; d <= toDay; d++) {
-    if(isOffDay(ckCampus, currentMonth, d)) continue; // 週末不需登記
+    if(isOffDay(ckCampus, currentMonth, d, ckDept)) continue; // 假日免登記
     const am = data[d]?.AM;
     const pm = data[d]?.PM;
     if(!am?.signedBy) missing.push(`${String(d).padStart(2,'0')}日上午`);
@@ -2292,7 +2343,7 @@ function campusMonthCheckStatus(campus, ym) {
     try { ck = JSON.parse(LS.getItem('checker_' + area + '_' + ym) || '{}'); } catch(e) {}
     const range = deptRange(dept, ym);
     if(range) for(let d = range.from; d <= range.to; d++) {
-      if(isOffDay(campus, ym, d)) continue;
+      if(isOffDay(campus, ym, d, dept)) continue;
       if(!log[d]?.AM?.signedBy) missingSlots++;
       if(!log[d]?.PM?.signedBy) missingSlots++;
     }
@@ -2891,6 +2942,8 @@ function renderTodayView() {
   const tableWrap = document.getElementById('mainTableWrap');
   tableWrap.style.display = 'none';
   tableWrap.classList.remove('month-scroll');
+  const mtb = document.getElementById('monthTopBar');
+  if(mtb) { mtb.style.display = 'none'; mtb.innerHTML = ''; }
 
   let card = document.getElementById('todayCard');
   if(!card) {
@@ -2968,7 +3021,12 @@ function renderTodayView() {
         }).join('')}
       </div>` : ''}
       ${outOfRange ? `<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:8px;padding:6px 10px;font-size:11px;color:#92400e;font-weight:600;margin-bottom:6px;">⚠ 現在${rangeMsg}，如為補登請繼續填寫</div>` : ''}
-      ${isOffDay(currentArea.split('_')[0], currentMonth, d) ? `<div style="background:#f3f4f6;border:1.5px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--gray-700);font-weight:600;margin-bottom:6px;">🗓 今天是週${weekdayLabel(currentMonth, d)}，藥庫不需登記；如有登記，資料仍會保存</div>` : ''}
+      ${(() => {
+        const offs = visibleTodayDepts(campus, currentMonth, d).filter(dp => isOffDay(campus, currentMonth, d, dp));
+        if(!offs.length) return '';
+        const who = offs.length === visibleTodayDepts(campus, currentMonth, d).length ? '這些地點' : offs.map(dp => deptName(dp)).join('、');
+        return `<div style="background:#f3f4f6;border:1.5px solid #d1d5db;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--gray-700);font-weight:600;margin-bottom:6px;">🗓 這天是${escHtml(offDayReason(campus, currentMonth, d, offs[0]))}，${escHtml(who)}免登記；如有登記，資料仍會保存</div>`;
+      })()}
       ${isMakeup ? `<div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:6px 10px;font-size:11px;color:#1e40af;font-weight:600;margin-bottom:6px;">📝 補登：${currentMonth}-${String(d).padStart(2,'0')}</div>` : ''}
       ${deptData.map((dept,i) => {
         const signedLock = !!dept.signedBy && !SIGNED_EDIT.has(signedEditKey(dept.areaKey, currentMonth, d, currentSession));
@@ -3275,6 +3333,9 @@ function updateStickyFieldsTop() {
   if(headerEl && stickyTopEl) {
     stickyTopEl.style.top = headerEl.offsetHeight + 'px';
     if(spacerEl) spacerEl.style.height = stickyTopEl.offsetHeight + 'px';
+    // 本月檢視的樓層選單／未登記提醒：固定在上方日期列的下面
+    const mtb = document.getElementById('monthTopBar');
+    if(mtb) mtb.style.top = (headerEl.offsetHeight + stickyTopEl.offsetHeight) + 'px';
   }
   // thead th 用 top:0 相對於 mainTableWrap 容器，不需要 JS 設定
 }
@@ -3316,8 +3377,27 @@ function renderMonthView() {
 
   // 多部門：遍歷同院區所有部門
   const campus = currentArea.split('_')[0];
-  const depts = deptsForMonth(campus, currentMonth);
+  const monthDepts = deptsForMonth(campus, currentMonth);
+  // 有分樓層的院區（例如虎尾）：跟今日登記一樣先選樓層，只顯示該樓層的地點
+  const monthFloors = floorOptions(campus).filter(f => monthDepts.some(d => deptFloor(d) === f));
+  let depts = monthDepts, floorBarHtml = '';
+  if(monthFloors.length >= 2) {
+    let f = currentFloor[campus] || getFloorPref(campus);
+    if(!monthFloors.includes(f)) f = monthFloors[0];
+    currentFloor[campus] = f;
+    depts = monthDepts.filter(d => !deptFloor(d) || deptFloor(d) === f);
+    floorBarHtml = `<div class="floor-bar month-floor-bar" role="tablist" aria-label="選擇樓層">
+      <span class="floor-label">樓層</span>
+      ${monthFloors.map(fl => {
+        const n = monthDepts.filter(d => deptFloor(d) === fl).length;
+        const on = fl === f;
+        return `<button type="button" role="tab" aria-selected="${on}" class="${on ? 'active' : ''}" onclick="selectFloor('${campus}','${escHtml(fl).replace(/'/g,'')}')">
+          <span class="fb-name">${escHtml(fl)}</span><span class="fb-sub">${n} 處</span></button>`;
+      }).join('')}
+    </div>`;
+  }
   const savedArea = currentArea;
+  const missAll = []; // 隔夜未登記：{ dept, list:['12/10 下午', …] }
   const allDeptHtml = depts.map(dept => {
     currentArea = campus + '_' + dept.key;
     loadData(currentMonth);
@@ -3349,8 +3429,21 @@ function renderMonthView() {
     const pmMW = pm.maxTemp !== '' && parseFloat(pm.maxTemp) > 25;
     const pmHW = pm.humid !== '' && parseFloat(pm.humid) >= 66;
 
-    const amSign = am.signedBy ? `<span class="signed-badge">${am.signedBy}</span>` : `<span style="color:var(--gray-300)">—</span>`;
-    const pmSign = pm.signedBy ? `<span class="signed-badge">${pm.signedBy}</span>` : `<span style="color:var(--gray-300)">—</span>`;
+    // 隔夜未登記：今天以前、這個地點需要登記的日子卻沒有登記 → 整列紅底標示，方便檢核者提醒
+    const mRange = deptRange(dept, currentMonth);
+    const needDay = ymd < todayStr && mRange && d >= mRange.from && d <= mRange.to && !isOffDay(campus, currentMonth, d, dept);
+    const amMiss = needDay && !am.signedBy, pmMiss = needDay && !pm.signedBy;
+    const missBadge = `<span style="display:inline-block;background:var(--red);color:white;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap">未登記</span>`;
+    const amSign = am.signedBy ? `<span class="signed-badge">${am.signedBy}</span>` : amMiss ? missBadge : `<span style="color:var(--gray-300)">—</span>`;
+    const pmSign = pm.signedBy ? `<span class="signed-badge">${pm.signedBy}</span>` : pmMiss ? missBadge : `<span style="color:var(--gray-300)">—</span>`;
+    const missBg = 'background:#fde2e2;';
+    if(amMiss || pmMiss) {
+      const mm = parseInt(currentMonth.slice(5), 10);
+      let rec = missAll.find(x => x.dept === dept);
+      if(!rec) { rec = { dept, list: [] }; missAll.push(rec); }
+      rec.list.push(`${mm}/${d} ${amMiss && pmMiss ? '上午、下午' : amMiss ? '上午' : '下午'}`);
+      rec.n = (rec.n || 0) + (amMiss ? 1 : 0) + (pmMiss ? 1 : 0);
+    }
 
     const amReason = (amTW||amMW||amHW)
       ? (am.reason ? `<span style="color:var(--gray-700);font-size:12px">${escHtml(am.reason)}</span>`
@@ -3362,8 +3455,8 @@ function renderMonthView() {
       : `<span style="color:var(--gray-300)">—</span>`;
 
     html += `
-    <tr style="${rowBg}border-bottom:none;">
-      <td class="date-col" rowspan="2" style="border-right:2px solid var(--teal-light);vertical-align:middle;">${d}${todayMark}${isOffDay(campus, currentMonth, d) ? `<div style="font-size:10px;color:var(--gray-400);font-weight:600">週${weekdayLabel(currentMonth, d)}・免登記</div>` : ''}</td>
+    <tr style="${amMiss ? missBg : rowBg}border-bottom:none;">
+      <td class="date-col" rowspan="2" style="border-right:2px solid var(--teal-light);vertical-align:middle;${amMiss ? 'background:white;' : ''}">${d}${todayMark}${isOffDay(campus, currentMonth, d, dept) ? `<div style="font-size:10px;color:var(--gray-400);font-weight:600">${escHtml(offDayReason(campus, currentMonth, d, dept))}・免登記</div>` : ''}</td>
       <td style="background:#deeaf122;font-size:11px;font-weight:700;color:#1a6ea8;padding:4px 8px;text-align:center;white-space:nowrap;">上午</td>
       ${hasMinM
         ? `<td style="text-align:center">${ro(am.maxTemp, amMW)}</td><td style="text-align:center">${ro(am.minTemp, false)}</td><td style="text-align:center">${ro(am.temp, amTW)}</td>`
@@ -3372,7 +3465,7 @@ function renderMonthView() {
       <td style="text-align:center">${amSign}</td>
       <td style="text-align:center">${amReason}</td>
     </tr>
-    <tr style="${rowBg}">
+    <tr style="${pmMiss ? missBg : rowBg}">
       <td style="background:#fce4d622;font-size:11px;font-weight:700;color:#b45309;padding:4px 8px;text-align:center;white-space:nowrap;">下午</td>
       ${hasMinM
         ? `<td style="text-align:center">${ro(pm.maxTemp, pmMW)}</td><td style="text-align:center">${ro(pm.minTemp, false)}</td><td style="text-align:center">${ro(pm.temp, pmTW)}</td>`
@@ -3450,6 +3543,23 @@ function renderMonthView() {
   // <tbody> 沒有 id="logTbody"，第一次渲染後原本的 logTbody 元素就會被整個取代掉，
   // 導致第二次以後再渲染時 getElementById('logTbody') 會抓不到東西、畫面就卡住不再更新。
   const mainWrap = document.getElementById('mainTableWrap');
+  // 最上方的未登記提醒（跟冰箱登記表一樣）
+  let missBanner = '';
+  const missTotal = missAll.reduce((n, x) => n + x.n, 0);
+  if(missTotal) {
+    const scope = monthFloors.length >= 2 ? `「${escHtml(currentFloor[campus])}」` : '';
+    const lines = missAll.map(x => {
+      const shown = x.list.slice(0, 15).join('；') + (x.list.length > 15 ? `…等 ${x.list.length} 天（共 ${x.n} 個時段）` : '');
+      return `<div>${depts.length > 1 ? `<b>${escHtml(deptName(x.dept))}</b>：` : ''}${shown}</div>`;
+    }).join('');
+    missBanner = `<div class="month-miss-banner" role="alert">
+      <div style="font-weight:800;font-size:14px;margin-bottom:4px">⚠ 本月${scope}有 ${missTotal} 個時段未登記（下方紅底標示），請提醒登記人員補登</div>
+      <div style="font-size:12px;font-weight:600;line-height:1.6;opacity:.95">${lines}</div>
+    </div>`;
+  }
+  // 樓層選單與未登記提醒放在表格捲動區的外面，捲動表格時固定在上方
+  const topBar = document.getElementById('monthTopBar');
+  if(topBar) { topBar.innerHTML = floorBarHtml + missBanner; topBar.style.display = (floorBarHtml || missBanner) ? '' : 'none'; }
   if(mainWrap) mainWrap.innerHTML = allDeptHtml;
 
   currentArea = savedArea;
@@ -3783,6 +3893,7 @@ function submitAllDeptsCore() {
 
   const weekNum = Math.ceil(d / 7);
   let allLocked = true;
+  const offSkip = new Set();
 
   for(const dept of depts) {
     const areaKey = campus + '_' + dept.key;
@@ -3791,6 +3902,8 @@ function submitAllDeptsCore() {
     const checkerRec = getChecker(weekNum);
     if(checkerRec) continue; // 該部門本週已核定鎖定，跳過驗證
     if(getEntry(d, session).signedBy && !SIGNED_EDIT.has(signedEditKey(areaKey, currentMonth, d, session))) continue; // 已簽名、沒有要修改，跳過
+    // 這個地點今天免登記（假日）且沒有填任何數值：跳過，不要求填寫
+    if(isOffDay(campus, currentMonth, d, dept) && ['tf-temp-','tf-maxtemp-','tf-mintemp-','tf-humid-'].every(id => !(document.getElementById(id + dept.key)?.value || '').trim())) { offSkip.add(dept.key); continue; }
     allLocked = false;
 
     const e = getEntry(d, session);
@@ -3834,6 +3947,11 @@ function submitAllDeptsCore() {
     }
   }
 
+  if(allLocked && offSkip.size) {
+    currentArea = savedArea; loadData(currentMonth);
+    showToast('🗓 這天免登記，沒有需要送出的資料；如要登記請先填入數值', 'warn');
+    return;
+  }
   if(allLocked) {
     currentArea = savedArea; loadData(currentMonth);
     let weekLockedCount = 0;
@@ -3853,6 +3971,7 @@ function submitAllDeptsCore() {
     const areaKey = campus + '_' + dept.key;
     currentArea = areaKey;
     loadData(currentMonth); // 確保 logData 是該部門的資料
+    if(offSkip.has(dept.key)) continue; // 假日免登記、沒填資料
     const checkerRec = getChecker(weekNum);
     if(checkerRec) continue; // 該部門本週已核定鎖定，不可再覆寫
     const editKey = signedEditKey(areaKey, currentMonth, d, session);
@@ -4105,7 +4224,7 @@ function renderStats() {
     const signed = slots.filter(x => x.e && x.e.signedBy).length;
     if(slots.length && signed === slots.length) todayStatus = '✅ 完成';
     else if(signed > 0) todayStatus = '⚡ 部分';
-    else if(isOffDay(campus, currentMonth, todayDay)) todayStatus = '🗓 週末免登記';
+    else if(deptList.length && deptList.every(dp => isOffDay(campus, currentMonth, todayDay, dp))) todayStatus = '🗓 ' + offDayReason(campus, currentMonth, todayDay, deptList[0]) + '免登記';
     else todayStatus = '❌ 未登記';
   }
   document.getElementById('statToday').textContent = todayStatus;
@@ -4606,7 +4725,7 @@ function buildPDFSection(deptLabel) {
       : tdc(cv(e.temp, tw)) + tdc(cv(e.maxTemp, mw));
     const rowBg = (amTW||amMW||amHW||pmTW||pmMW||pmHW) ? 'background:#fff8f8;' : '';
     logRowsFile += `<tr style="${rowBg}">
-      <td class="td-date" align="center" valign="middle" style="text-align:center;vertical-align:middle;padding:1px 2px;">${String(d).padStart(2,'0')}${isOffDay(currentArea.split('_')[0], currentMonth, d) ? `<span style="font-size:7pt;color:#888;font-weight:normal">（${weekdayLabel(currentMonth, d)}）</span>` : ''}</td>
+      <td class="td-date" align="center" valign="middle" style="text-align:center;vertical-align:middle;padding:1px 2px;">${String(d).padStart(2,'0')}${isOffDay(currentArea.split('_')[0], currentMonth, d) ? `<span style="font-size:7pt;color:#888;font-weight:normal">（${escHtml(offDayReason(currentArea.split('_')[0], currentMonth, d).replace(/（.*）/, ''))}）</span>` : ''}</td>
       ${tempCells(am, amTW, amMW)}
       <td align="center" valign="middle" style="text-align:center;vertical-align:middle;padding:1px 2px;">${cv(am.humid,amHW)}</td>
       <td align="center" valign="middle" style="text-align:center;vertical-align:middle;padding:1px 2px;">${am.signedBy||'—'}</td>
@@ -5002,6 +5121,7 @@ function renderAdminPage() {
   renderAdminMail();
   renderAdminRoles();
   renderAdminDepts();
+  const hb = document.getElementById('admHolidays'); if(hb) hb.innerHTML = renderAdminHolidays();
   renderAdminSince();
   renderAdminChips();
   renderAdminStaffTable();
@@ -5117,7 +5237,7 @@ function deptActiveAt(d, ymd) { return (!d.since || d.since <= ymd) && (!d.until
 function deptBaseList(campus, ym) {
   const at = effStartOf(ym);
   return sortDeptsFor(campus, ym, (CAMPUS_DEPTS[campus] || []).filter(d => deptActiveAt(d, at)))
-    .map(d => ({ key: d.key, label: d.label, floor: deptFloor(d) }));
+    .map(d => { const o = deptOffCfg(campus, d); return { key: d.key, label: d.label, floor: deptFloor(d), offWeekend: o.weekend, offHoliday: o.holiday }; });
 }
 function addMonths(ym, n) {
   const [y, m] = ym.split('-').map(Number);
@@ -5164,6 +5284,11 @@ function renderAdminDepts() {
       <button class="arrow-btn" title="往上" aria-label="往上移" ${i===0?'disabled':''} onclick="adminDraftMove(${i},-1)">↑</button>
       <button class="arrow-btn" title="往下" aria-label="往下移" ${i===list.length-1?'disabled':''} onclick="adminDraftMove(${i},1)">↓</button>
       <button class="adm-btn danger" ${isMain?'disabled title="主地點不可移除"':''} onclick="adminDraftRemove(${i})">移除</button>
+      <div class="off-opts">
+        <span>假日免登記</span>
+        <label><input type="checkbox" ${d.offWeekend ? 'checked' : ''} onchange="adminDraftOff(${i},'offWeekend',this.checked)"> 週六、週日</label>
+        <label><input type="checkbox" ${d.offHoliday ? 'checked' : ''} onchange="adminDraftOff(${i},'offHoliday',this.checked)"> 國定假日</label>
+      </div>
     </div>`;
   }).join('') : `<div class="dept-edit-empty">這個院區目前沒有登記地點</div>`;
 
@@ -5190,6 +5315,10 @@ function renderAdminDepts() {
   document.getElementById('admDeptDirty').textContent = deptDraftDirty() ? '● 有尚未儲存的修改' : '';
 }
 function adminDeptTab(c) { deptDraft.campus = c; renderAdminDepts(); }
+function adminDraftOff(i, field, on) {
+  deptDraft.lists[deptDraft.campus][i][field] = !!on;
+  document.getElementById('admDeptDirty').textContent = deptDraftDirty() ? '● 有尚未儲存的修改' : '';
+}
 function adminDraftRename(i, v) {
   deptDraft.lists[deptDraft.campus][i].label = v;
   document.getElementById('admDeptDirty').textContent = deptDraftDirty() ? '● 有尚未儲存的修改' : '';
@@ -5236,7 +5365,8 @@ function adminDraftAdd() {
   if(!validDeptName(name)) return;
   const list = deptDraft.lists[deptDraft.campus];
   if(list.some(d => d.label.trim() === name)) { showToast(`清單裡已有「${name}」`, 'warn'); return; }
-  list.push({ key: null, label: name, floor: '' });
+  const oc = offCfg(deptDraft.campus);
+  list.push({ key: null, label: name, floor: '', offWeekend: !!oc.weekend, offHoliday: !!oc.holiday });
   input.value = '';
   renderAdminDepts();
 }
@@ -5285,6 +5415,10 @@ function adminDeptSave() {
       const b = base.find(x => x.key === d.key);
       if(b && b.label !== d.label.trim()) summary.push(`${L}：「${b.label}」改名為「${d.label.trim()}」（所有月份）`);
       if(b && (b.floor || '') !== (d.floor || '')) summary.push(`${L}：「${d.label.trim()}」樓層改為「${d.floor || '（無）'}」`);
+      if(b && (!!b.offWeekend !== !!d.offWeekend || !!b.offHoliday !== !!d.offHoliday)) {
+        const t = [d.offWeekend ? '週六日' : '', d.offHoliday ? '國定假日' : ''].filter(Boolean).join('、') || '無（每天都要登記）';
+        summary.push(`${L}：「${d.label.trim()}」假日免登記改為：${t}（立即生效）`);
+      }
     });
     base.filter(b => !draft.some(d => d.key === b.key)).forEach(b => summary.push(`${L}：移除「${b.label}」`));
     if(JSON.stringify(deptDraft.floors[c]) !== JSON.stringify(floorOptions(c))) summary.push(`${L}：樓層選項改為「${deptDraft.floors[c].join('、') || '不分樓層'}」`);
@@ -5306,7 +5440,7 @@ function adminDeptSave() {
       const draft = deptDraft.lists[c];
       const base = deptBaseList(c, eff);
       // 改名（套用所有月份）
-      draft.filter(d => d.key).forEach(d => { const t = all.find(x => x.key === d.key); if(t) { t.label = d.label.trim(); if(d.floor) t.floor = d.floor; else delete t.floor; } });
+      draft.filter(d => d.key).forEach(d => { const t = all.find(x => x.key === d.key); if(t) { t.label = d.label.trim(); if(d.floor) t.floor = d.floor; else delete t.floor; t.offWeekend = !!d.offWeekend; t.offHoliday = !!d.offHoliday; } });
       // 移除（從生效日起不再要求登記；還沒開始就被移除、也沒有資料的，直接刪掉）
       base.filter(b => !draft.some(d => d.key === b.key)).forEach(b => {
         const i = all.findIndex(x => x.key === b.key);
@@ -5322,7 +5456,8 @@ function adminDeptSave() {
         const name = d.label.trim();
         const old = all.find(x => x.label === name && x.until && x.until <= effStart);
         if(old) { delete old.until; old.since = effStart; d.key = old.key; }
-        else { d.key = 'L' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random()*36*36).toString(36).toUpperCase(); all.push(Object.assign({ key: d.key, label: name, since: effStart }, d.floor ? { floor: d.floor } : {})); }
+        else { d.key = 'L' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random()*36*36).toString(36).toUpperCase(); all.push(Object.assign({ key: d.key, label: name, since: effStart, offWeekend: !!d.offWeekend, offHoliday: !!d.offHoliday }, d.floor ? { floor: d.floor } : {})); }
+        if(old) { old.offWeekend = !!d.offWeekend; old.offHoliday = !!d.offHoliday; }
       });
       // 顯示順序（從生效月份起）
       const keys = draft.map(d => d.key);
@@ -5572,6 +5707,47 @@ function renderAdminRoles() {
       </div>
     </div>`;
   }).join('');
+}
+// 國定假日清單（只列今年與明年）
+function renderAdminHolidays() {
+  const y = new Date().getFullYear();
+  const years = [y, y + 1];
+  const list = Object.keys(HOLIDAYS).filter(k => years.includes(Number(k.slice(0, 4)))).sort();
+  const wd = k => '日一二三四五六'[new Date(k + 'T00:00:00').getDay()];
+  const byYear = years.map(yr => {
+    const ks = list.filter(k => k.startsWith(yr + '-'));
+    return `<details style="margin-top:8px"><summary style="font-size:12px;font-weight:700;color:var(--gray-700);cursor:pointer">${yr} 年（${ks.length} 天）— 點此展開</summary>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${ks.length ? ks.map(k => `<span class="adm-chip" style="font-size:12px">${k.slice(5).replace('-', '/')}（${wd(k)}）${escHtml(HOLIDAYS[k])}
+        <button type="button" class="x" aria-label="移除 ${k}" onclick="adminRemoveHoliday('${k}')">✕</button></span>`).join('') : '<span class="adm-desc" style="margin:0">尚未設定，請自行新增</span>'}</div></details>`;
+  }).join('');
+  return `<div style="border:1px solid var(--gray-200);border-radius:10px;padding:10px 12px">
+    <div style="font-size:13px;font-weight:700;color:var(--gray-700)">🗓 國定假日清單</div>
+    <div class="adm-desc" style="margin:4px 0 0">勾選「國定假日」免登記的地點，以下日期不需登記。已依人事行政總處公告的辦公日曆表預先填好（含補假日）；颱風假或其他放假日可自行新增。</div>
+    ${byYear}
+    <div class="adm-row" style="margin-top:10px">
+      <input type="date" class="adm-input" id="admHolDate" style="flex:0 1 170px" aria-label="放假日期">
+      <input type="text" class="adm-input" id="admHolName" maxlength="20" placeholder="名稱，例如 颱風假" style="flex:1 1 140px" aria-label="放假名稱">
+      <button class="adm-btn small" onclick="adminAddHoliday()">新增放假日</button>
+    </div>
+  </div>`;
+}
+function holidayMutate(fn, okMsg, logText) {
+  return adminRun(() => adminMutate(CFG_DEPTS_DOC, deptsDocDefault, d => {
+    if(!d.holidays || typeof d.holidays !== 'object') d.holidays = { ...HOLIDAYS };
+    fn(d.holidays);
+  }).then(applyDeptConfig), okMsg, logText);
+}
+function adminAddHoliday() {
+  const date = (document.getElementById('admHolDate').value || '').trim();
+  const name = (document.getElementById('admHolName').value || '').trim() || '放假日';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) { showToast('請選擇日期', 'warn'); return; }
+  if(HOLIDAYS[date]) { showToast(`${date} 已經在清單裡（${HOLIDAYS[date]}）`, 'warn'); return; }
+  holidayMutate(h => { h[date] = name; }, '已新增放假日', `新增放假日 ${date} ${name}`);
+}
+function adminRemoveHoliday(date) {
+  if(!confirm(`確定要從國定假日清單移除 ${date}（${HOLIDAYS[date] || ''}）嗎？\n\n移除後這天需要登記。`)) return;
+  const name = HOLIDAYS[date] || '';
+  holidayMutate(h => { delete h[date]; }, '已移除放假日', `移除放假日 ${date} ${name}`);
 }
 function rolesDocDefault() {
   return { campuses: JSON.parse(JSON.stringify(CAMPUS_ROLES_DEFAULT)) };
