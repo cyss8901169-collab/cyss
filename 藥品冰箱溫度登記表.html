@@ -706,6 +706,13 @@
   table.feed-table tr.feed-group-today td{ background:#e4f0fb; }
   table.feed-table td.feed-out-of-range{ color:var(--danger); font-weight:700; }
   table.feed-table td.feed-empty{ color:var(--muted); }
+  /* 漏登記：隔天起整列紅底標示，方便檢核者提醒登記人員 */
+  table.feed-table tr.feed-missed td:not(.feed-date-cell){ background:#fbd5d5 !important; }
+  table.feed-table tr.feed-missed td.feed-empty{ color:#9b1c1c; font-weight:700; }
+  table.feed-table tr.feed-missed td.feed-shift-cell{ color:#9b1c1c; }
+  table.feed-table tr.feed-missed td.feed-missed-sign{ background:#c62828 !important; color:#fff !important; font-weight:800; white-space:nowrap; }
+  .feed-missed-bar{ margin:0 0 10px; padding:10px 14px; border-radius:10px; background:#c62828; color:#fff; font-weight:700; font-size:15px; line-height:1.5; }
+  .feed-missed-bar small{ display:block; font-weight:500; opacity:.92; font-size:13px; }
   .today-pin{ color:#c0392b; margin-left:2px; }
 
   .checker-inline-row td{
@@ -1822,14 +1829,6 @@
   .admin-card-icon.i-fridge{ background:#e3f3f6; }
   .admin-card-icon.i-role{ background:#f3ecfa; }
   .admin-card-icon.i-backup{ background:#e8f5ee; }
-  .admin-card-icon.i-pending{ background:#fff4d6; }
-  .admin-card-icon.i-log{ background:#eef1f4; }
-  .admin-card.pending-card{ border-color:#e8c060; background:#fffdf5; }
-  .admin-card.pending-card .new-staff-row:first-of-type{ border-top:none; }
-  .audit-list{ border:1px solid var(--line); border-radius:10px; max-height:360px; overflow-y:auto; font-size:13.5px; }
-  .audit-row{ padding:8px 12px; border-top:1px solid #e6edf2; line-height:1.55; }
-  .audit-row:first-child{ border-top:none; }
-  .audit-row time{ color:var(--muted); margin-right:8px; font-variant-numeric:tabular-nums; }
   .backup-status{ font-size:14px; padding:10px 12px; border-radius:9px; margin-bottom:12px; line-height:1.6; background:#f4f7f9; color:var(--ink); }
   .backup-status.ok{ background:#e8f5ee; color:var(--ok); }
   .backup-status.warn{ background:#fff4e5; color:#8a5a00; }
@@ -2071,14 +2070,8 @@
     <div class="admin-body">
       <div class="admin-storage-note" id="adminStorageNote"></div>
 
-      <section class="admin-card pending-card" id="adminPendingCard" style="display:none;">
-        <h3 class="admin-card-title"><span class="admin-card-icon i-pending">🔔</span>待處理的新進人員</h3>
-        <p class="admin-card-desc">班表系統上有、但還不在本系統員工名單裡的人。按院區名稱把他加入該院區；確定不需要登記冰箱溫度的人（例如其他單位人員）按「忽略」，之後就不會再提醒。</p>
-        <div id="adminPendingList"></div>
-      </section>
-
       <section class="admin-card">
-        <h3 class="admin-card-title"><span class="admin-card-icon i-backup">💾</span>資料備份與還原</h3>
+        <h3 class="admin-card-title"><span class="admin-card-icon i-backup">💾</span>資料備份</h3>
         <p class="admin-card-desc">把雲端上<b>所有院區、所有月份</b>的溫度登記、異常處理、週檢核、疫苗冰箱印章、組長核定（含簽名）和系統設定，下載成一個備份檔。建議<b>每月月底核定完成後備份一次</b>，存到醫院電腦或共用資料夾。</p>
         <div class="backup-status" id="backupStatus">讀取中…</div>
         <div class="admin-form-row">
@@ -2180,12 +2173,6 @@
         <div class="admin-count" id="staffCountText"></div>
         <div class="staff-list" id="staffList"></div>
       </section>
-
-      <section class="admin-card">
-        <h3 class="admin-card-title"><span class="admin-card-icon i-log">📝</span>異動紀錄</h3>
-        <p class="admin-card-desc">最近的系統管理異動，記錄是誰在什麼時間做了什麼（顯示最近 50 筆）。</p>
-        <div class="audit-list" id="auditList"><div class="staff-empty">讀取中…</div></div>
-      </section>
     </div>
   </div>
 </div>
@@ -2282,6 +2269,7 @@
 
     <div class="feed-sticky-head" id="feedStickyHead"></div>
 
+    <div class="feed-missed-bar" id="feedMissedBar" style="display:none;"></div>
     <div class="feed-card">
       <div class="feed-table-wrap">
         <table class="feed-table" id="feedTable">
@@ -2988,16 +2976,12 @@ async function addIgnoredNewStaffId(id){
 async function detectNewStaff(rosterEntries){
   const banner = document.getElementById('newStaffBanner');
   if(!banner) return;
-  const pendCard = document.getElementById('adminPendingCard');
-  const pendList = document.getElementById('adminPendingList');
-  const hidePend = ()=>{ if(pendCard){ pendCard.style.display = 'none'; } if(pendList) pendList.innerHTML = ''; };
 
   // 權限限制：只有組長或管理員登入時，才顯示這個管理性質的提示卡片，
   // 一般員工或尚未登入的人完全看不到，避免誤點把人指派到錯的院區。
   if(!canManageStaff()){
     banner.style.display = 'none';
     banner.innerHTML = '';
-    hidePend();
     return;
   }
 
@@ -3015,15 +2999,12 @@ async function detectNewStaff(rosterEntries){
   if(unknown.length === 0){
     banner.style.display = 'none';
     banner.innerHTML = '';
-    hidePend();
     return;
   }
 
   const sites = Object.keys(STAFF);
   banner.innerHTML = `<div class="new-staff-banner-title">👤 發現 ${unknown.length} 位班表系統裡有、但本系統名單中沒有的員工，請指派所屬院區：</div>`;
-  if(pendList) pendList.innerHTML = '';
-  // 同一份清單同時顯示在主畫面提示與「系統管理」最上方
-  [banner, pendList].filter(Boolean).forEach(target => unknown.forEach(([id, name])=>{
+  unknown.forEach(([id, name])=>{
     const row = document.createElement('div');
     row.className = 'new-staff-row';
     const nameSpan = document.createElement('span');
@@ -3036,9 +3017,7 @@ async function detectNewStaff(rosterEntries){
       btn.className = 'new-staff-assign-btn';
       btn.textContent = site;
       btn.addEventListener('click', async ()=>{
-        btn.disabled = true;
         await saveExtraStaffEntry(site, name, id);
-        logAdminAction(`新進人員：將 ${name}（${id}）加入${site}`);
         setStatus(`已將 ${name} 加入${site}`);
         if(typeof showSuccessToast === 'function') showSuccessToast(`✅ 已將 ${name} 加入${site}`);
         await detectNewStaff(rosterEntries); // 重新整理清單（這位已指派，會從列表移除）
@@ -3056,7 +3035,6 @@ async function detectNewStaff(rosterEntries){
       ignoreBtn.textContent = '處理中…';
       try{
         await addIgnoredNewStaffId(id);
-        logAdminAction(`新進人員：忽略 ${name}（${id}），之後不再提醒`);
         await detectNewStaff(rosterEntries);
       }catch(err){
         console.warn('忽略失敗：', err);
@@ -3065,10 +3043,9 @@ async function detectNewStaff(rosterEntries){
       }
     });
     row.appendChild(ignoreBtn);
-    target.appendChild(row);
-  }));
+    banner.appendChild(row);
+  });
   banner.style.display = 'block';
-  if(pendCard) pendCard.style.display = '';
 }
 
 // 頁面載入時，先套用之前手動新增過的員工，再開始跟班表系統同步
@@ -3163,10 +3140,16 @@ const SITE_DEFAULT_CHECKER_ID = {
 const SITE_VACCINE_CHECKER_ID = {
   "藥庫": "Y00287"
 };
-// 不使用班表系統排班提醒的院區（藥庫不排班）
-const SITE_NO_ROSTER = {
-  "藥庫": true
+// 班表系統只對應斗六院區：只有這裡列出的院區會顯示「根據班表系統排班」提醒（虎尾、藥庫不顯示）
+const SITE_USE_ROSTER = {
+  "斗六院區": true
 };
+// 舊設定保留相容：不使用班表的院區
+const SITE_NO_ROSTER = {
+  "藥庫": true,
+  "虎尾院區": true
+};
+let _scheduleHintToken = 0; // 每次重畫登記畫面就加 1，舊的班表查詢結果回來時一律丟掉
 // 週六、日無人值班的院區：這兩天空白不算缺漏（週檢核、月底核定、完成率都會略過）
 const SITE_SKIP_WEEKEND = {
   "藥庫": true
@@ -3483,6 +3466,27 @@ function siteAreas(site){
   return (c && Array.isArray(c.areas)) ? c.areas.filter(Boolean) : [];
 }
 // 冰箱所屬區域；沒設定時歸到第一個區域
+// 冰箱搬位置的歷史：在這一天（until）之前，這台冰箱放在 area。
+// 系統管理改冰箱位置時會自動記錄；下面是系統加上這功能之前就已經搬過的冰箱（一次性補登）
+const LEGACY_AREA_HIST = {
+  "虎尾院區": { "fmwk0lzkox3v": [{ until: "2026-12-15", area: "B1" }] } // 製劑室冰箱：12/15 凌晨由 B1 移到「無菌調配室內」
+};
+function fridgeAreaHist(site, id){
+  const c = FRIDGE_CFG[site];
+  const d = c && c.defs && c.defs[id];
+  if(d && Array.isArray(d.areaHist) && d.areaHist.length) return d.areaHist;
+  return (LEGACY_AREA_HIST[site] && LEGACY_AREA_HIST[site][id]) || [];
+}
+// 某一天這台冰箱在哪個位置（登記人要用當天的位置去找）
+function fridgeAreaOn(site, id, dateStr){
+  const cur = fridgeAreaOf(site, id);
+  if(!dateStr) return cur;
+  const hist = fridgeAreaHist(site, id).slice().sort((a,b)=> String(a.until).localeCompare(String(b.until)));
+  for(const h of hist){ if(dateStr < h.until) return h.area; }
+  return cur;
+}
+function ymdOf(ym, day){ return `${ym}-${String(day).padStart(2,'0')}`; }
+
 function fridgeAreaOf(site, id){
   const areas = siteAreas(site);
   if(areas.length < 2) return '';
@@ -4307,7 +4311,15 @@ let _dailyLoadedSavedAt = null; // 記錄目前畫面載入時讀到的資料儲
 let _pendingAbn = null; // { key:'site|shift|date', items:{ [fridgeIdx]: record }, last:{abn,recoverTemp,resolved,reason} }
 function pendingAbnKey(){ return `${siteSelect.value}|${shiftSelect.value}|${dateSelectEl.value}`; }
 
+// 畫面重畫的「代數」：同一種畫面同時有兩次重畫時（例如快速切換院區），
+// 讀取資料比較慢的舊重畫回來時發現已經不是最新的，就直接放棄，不會把舊院區／舊月份的內容蓋上去。
+const RENDER_GEN = { daily:0, abn:0, stat:0, feed:0, vacc:0, approval:0, abnGrid:0 };
+
+let _dailyRenderedCtx = null; // 目前畫面上的冰箱卡片是哪個「院區|時段|月份|日」畫出來的；重畫中為 null
+function dailyCtxNow(){ return `${siteSelect.value}|${shiftSelect.value}|${monthSelect.value || todayMonthValue()}|${dailyDateSelect.value || '1'}`; }
 async function renderDailyView(){
+  const _gen = ++RENDER_GEN.daily;
+  _dailyRenderedCtx = null;
   _pendingAbn = null;
   const siteName = siteSelect.value;
   const site = SITES[siteName];
@@ -4340,6 +4352,8 @@ async function renderDailyView(){
 
   // load stored data for this shift/month
   const data = await getShiftData(siteName, shiftKey, ym);
+  if(_gen !== RENDER_GEN.daily) return; // 讀資料期間已切換院區／日期／時段：放棄這次舊的重畫
+  _dailyRenderedCtx = `${siteName}|${shiftKey}|${ym}|${day}`;
   const row = data && data.rows ? data.rows[day] : null;
   // 記錄這次畫面渲染當下讀到的儲存時間，之後按下確認登記時可以比對
   // 這段期間有沒有被別人更新過，是的話跳出提醒視窗
@@ -4352,6 +4366,7 @@ async function renderDailyView(){
     const card = document.createElement('div');
     card.className = 'fridge-card';
     card.dataset.area = fridgeAreaOf(siteName, dailyFridgeIds[idx]);
+    card.dataset.fid = dailyFridgeIds[idx];
     const color = FRIDGE_COLORS[idx % FRIDGE_COLORS.length];
     card.style.borderLeftColor = color.border;
     const title = document.createElement('div');
@@ -4587,13 +4602,17 @@ async function renderDailyView(){
   // 查詢班表系統的排班摘要，顯示成「僅供參考」的提醒訊息——
   // 實際登記人員一律以登入者本人為準，這裡不會改變真正的登記人員。
   const scheduleHintEl = document.getElementById('scheduleHintBar');
+  const hintToken = ++_scheduleHintToken;
   if(scheduleHintEl){
     scheduleHintEl.style.display = 'none';
+    scheduleHintEl.textContent = '';
   }
-  if(scheduleHintEl && !SITE_NO_ROSTER[siteName]){
+  if(scheduleHintEl && SITE_USE_ROSTER[siteName] && !SITE_NO_ROSTER[siteName]){
     try{
       const scheduledId = await getScheduledStaffId(ym, day, shiftKey, siteName);
-      if(scheduledId){
+      // 查詢期間如果已經切換院區、日期或時段，這個結果已經過期，不顯示
+      const stale = hintToken !== _scheduleHintToken || _gen !== RENDER_GEN.daily || siteSelect.value !== siteName || shiftSelect.value !== shiftKey;
+      if(scheduledId && !stale){
         const matched = (STAFF[siteName] || []).find(s => s.id === scheduledId);
         const scheduledName = matched ? matched.name : scheduledId;
         scheduleHintEl.textContent = `📋 根據班表系統排班，本班別應為：${scheduledName}`;
@@ -4704,10 +4723,15 @@ function cardState(card){
 }
 function fridgeNameOfCard(card){ const t = card.querySelector('.fridge-card-title'); return t ? t.dataset.name || t.textContent : ''; }
 // 這台冰箱是誰登記的
-function signerForFridge(row, idx, area){
+// site / id / dateStr 有給時，用「登記當天這台冰箱所在的位置」找登記人，冰箱搬位置後舊紀錄的登記人不會消失
+function signerForFridge(row, idx, area, site, id, dateStr){
   if(!row) return '';
   if(row.fridgeSigns && row.fridgeSigns[idx] && row.fridgeSigns[idx].name) return row.fridgeSigns[idx].name;
-  if(area && row.areaSigns && row.areaSigns[area]) return row.areaSigns[area];
+  const a = (site && id) ? fridgeAreaOn(site, id, dateStr) : area;
+  if(row.areaSigns && Object.keys(row.areaSigns).length){
+    if(a && row.areaSigns[a]) return row.areaSigns[a];
+    return a ? '' : (row.sign || '');
+  }
   return row.sign || '';
 }
 
@@ -4733,8 +4757,20 @@ function isAreaSaved(row, area){
     });
   }
   if(!area) return true;
-  if(row.areaSaved && row.areaSaved[area]) return true;
-  if(row.areaSaved && Object.keys(row.areaSaved).length) return false;
+  const hasAreaRec = row.areaSaved && Object.keys(row.areaSaved).length;
+  if(hasAreaRec || row.fridgeSigns){
+    // 這個位置的每台冰箱：有個別登記紀錄，或「登記當天它所在的位置」已登記
+    const ds = dateSelectEl.value;
+    const site = siteSelect.value;
+    const cs = [...fridgeCardsEl.querySelectorAll('.fridge-card')];
+    const inArea = cs.map((c, i)=>({c, i})).filter(({c}) => c.dataset.area === area);
+    if(!inArea.length) return !!(row.areaSaved && row.areaSaved[area]);
+    return inArea.every(({c, i})=>{
+      if(row.fridgeSigns && row.fridgeSigns[i] && row.fridgeSigns[i].name) return true;
+      const a = c.dataset.fid ? fridgeAreaOn(site, c.dataset.fid, ds) : area;
+      return !!(row.areaSaved && row.areaSaved[a]);
+    });
+  }
   // 舊資料（還沒有分區紀錄）：該區每台冰箱都有溫度才算登記過
   const cards = [...fridgeCardsEl.querySelectorAll('.fridge-card')];
   return cards.every((card, idx)=>{
@@ -5088,11 +5124,26 @@ function updateStatusCardPreview(){
   // status card removed; no-op kept for call-site compatibility
 }
 
+let _confirmBusy = false; // 防止連按兩次確認
 document.getElementById('confirmDailyBtn').addEventListener('click', async ()=>{
+  if(_confirmBusy) return;
+  _confirmBusy = true;
+  try{ await confirmDailySave(); } finally { _confirmBusy = false; }
+});
+async function confirmDailySave(){
   // Cancel any pending auto-saves first to avoid rate limit conflicts
   if(typeof saveTimer !== 'undefined' && saveTimer) clearTimeout(saveTimer);
   // Small delay to let any in-flight storage ops finish
   await new Promise(r=>setTimeout(r, 300));
+
+  // 防呆：畫面上的冰箱卡片必須是「目前選的院區／時段／日期」畫出來的，否則（還在載入）不存
+  const ctxAtClick = dailyCtxNow();
+  if(_dailyRenderedCtx !== ctxAtClick){
+    alert('⚠ 畫面還在載入新的日期／時段，請等畫面更新完成後再按確認。');
+    renderDailyView();
+    return;
+  }
+  if(!currentUser){ alert('⚠ 已登出，請重新登入後再登記。'); return; }
 
   const siteName = siteSelect.value;
   const site = SITES[siteName];
@@ -5209,7 +5260,8 @@ document.getElementById('confirmDailyBtn').addEventListener('click', async ()=>{
       if(!confirm(`⚠ 重複登記：${who} 已經有登記資料。\n\n按「確定」：以這次（最後一筆）的數字為準，覆蓋原本的資料。\n按「取消」：不儲存，保留原本的資料。`)) return;
     }
   } else if(isAreaSaved(existingRow.savedAt ? existingRow : null, curArea)){
-    const areaWho = curArea && existingRow.areaSigns && existingRow.areaSigns[curArea];
+    const areaWho = curArea ? [...new Set([...fridgeCardsEl.querySelectorAll('.fridge-card')].map((c, i)=> c.dataset.area === curArea
+      ? signerForFridge(existingRow, i, curArea, siteName, c.dataset.fid, dateSelectEl.value) : '').filter(Boolean))].join('、') : '';
     const areaAt = curArea && existingRow.areaSaved && existingRow.areaSaved[curArea];
     const whoName = areaWho || existingRow.savedBy;
     const whoAt = areaAt || existingRow.savedAt;
@@ -5218,6 +5270,12 @@ document.getElementById('confirmDailyBtn').addEventListener('click', async ()=>{
     if(!proceed) return;
   }
 
+  // 讀雲端／確認視窗期間，若院區／時段／日期被改動或已被登出，就不存（避免存到錯的地方）
+  if(dailyCtxNow() !== ctxAtClick || _dailyRenderedCtx !== ctxAtClick){
+    alert('⚠ 儲存期間畫面的院區／時段／日期已變更，這次沒有儲存，請確認後再按一次。');
+    return;
+  }
+  if(!currentUser){ alert('⚠ 已登出，這次沒有儲存，請重新登入後再登記。'); return; }
   const staffName = (currentUser && currentUser.name) || document.getElementById('dailyStaffSelect').value || '未具名';
 
 
@@ -5276,6 +5334,12 @@ document.getElementById('confirmDailyBtn').addEventListener('click', async ()=>{
     areaSigns[curArea] = staffName;
     data.rows[day].areaSaved = areaSaved;
     data.rows[day].areaSigns = areaSigns;
+    // 同時記下「每台冰箱」是誰登記的：之後冰箱搬到別的位置，登記人也不會消失
+    const fsAll = Object.assign({}, existingRow.fridgeSigns || {});
+    [...fridgeCardsEl.querySelectorAll('.fridge-card')].forEach((c, i)=>{
+      if(c.dataset.area === curArea) fsAll[i] = { name: staffName, at: data.rows[day].savedAt };
+    });
+    data.rows[day].fridgeSigns = fsAll;
     const names = siteAreas(siteName).map(a => areaSigns[a]).filter(Boolean);
     data.rows[day].sign = [...new Set(names.length ? names : [staffName])].join('、');
   }
@@ -5339,7 +5403,7 @@ document.getElementById('confirmDailyBtn').addEventListener('click', async ()=>{
       setStatus('登記失敗，請稍後再試', true);
     }
   }
-});
+}
 
 // （換日期時的重新顯示，統一由下方 dateSelect 的 change 處理，才能先做「尚未儲存」提醒）
 
@@ -5402,9 +5466,11 @@ async function scanMonthAbnormal(siteName, ym){
 }
 
 async function renderAbnSection(){
+  const _gen = ++RENDER_GEN.abn;
   const siteName = siteSelect.value;
   const ym = monthSelect.value || todayMonthValue();
   const items = await scanMonthAbnormal(siteName, ym);
+  if(_gen !== RENDER_GEN.abn) return;
 
   // 「本月總覽」畫面上方的統計卡片已經有「溫度異常次數」了，
   // 這裡的紅色提示列只在「今日登記」畫面顯示，避免重複提醒。
@@ -5422,6 +5488,7 @@ async function renderAbnSection(){
 /* ===================== Stat cards ===================== */
 
 async function renderStatCards(){
+  const _gen = ++RENDER_GEN.stat;
   const siteName = siteSelect.value;
   const site = SITES[siteName];
   const ym = monthSelect.value || todayMonthValue();
@@ -5432,6 +5499,7 @@ async function renderStatCards(){
   for(const shift of site.shifts){
     shiftDatas[shift.key] = (await getShiftData(siteName, shift.key, ym)) || { rows:{} };
   }
+  if(_gen !== RENDER_GEN.stat) return;
 
   // 本月登記天數：至少一個時段有 savedAt 的日期數
   const loggedDays = new Set();
@@ -5449,6 +5517,7 @@ async function renderStatCards(){
   document.getElementById('statDaysLogged').textContent = loggedDays.size;
 
   const abnormalItems = await scanMonthAbnormal(siteName, ym);
+  if(_gen !== RENDER_GEN.stat) return;
   document.getElementById('statAbnormalCount').textContent = abnormalItems.length;
 
   const totalSlots = workDays * site.shifts.length;
@@ -5588,6 +5657,7 @@ function signerForArea(row, area){
 }
 
 async function renderMonthlyFeed(){
+  const _gen = ++RENDER_GEN.feed;
   const siteName = siteSelect.value;
   const site = SITES[siteName];
   const ym = monthSelect.value || todayMonthValue();
@@ -5626,6 +5696,7 @@ async function renderMonthlyFeed(){
   for(const shift of site.shifts){
     shiftDatas[shift.key] = (await getShiftData(siteName, shift.key, ym)) || { rows:{} };
   }
+  if(_gen !== RENDER_GEN.feed) return;
 
   // header — build real thead; sticky positioning is now handled purely by CSS
   // (table.feed-table th{ position:sticky; top:0 }) relative to the
@@ -5664,6 +5735,30 @@ async function renderMonthlyFeed(){
 
   const body = document.getElementById('feedTableBody');
   body.innerHTML = '';
+
+  // 漏登記判斷：系統開始有資料的那天以後、已經過了的時段（大夜要等隔天凌晨結束後），而且非休息日
+  const _todayStr = todayDateValue();
+  const _nowD = new Date();
+  const _nowMin = _nowD.getHours() * 60 + _nowD.getMinutes();
+  const _yd = new Date(); _yd.setDate(_yd.getDate() - 1);
+  const _yStr = `${_yd.getFullYear()}-${String(_yd.getMonth()+1).padStart(2,'0')}-${String(_yd.getDate()).padStart(2,'0')}`;
+  let _firstDataDay = 0;
+  for(let d=1; d<=numDays && !_firstDataDay; d++){
+    if(site.shifts.some(sh => { const r = shiftDatas[sh.key].rows && shiftDatas[sh.key].rows[String(d)];
+      return r && (r.temps || []).some(t => t && (t.min || t.now || t.max)); })) _firstDataDay = d;
+  }
+  if(!_firstDataDay && ym < _todayStr.slice(0,7)) _firstDataDay = 0; // 整個月都沒資料（系統還沒開始用）：不標示
+  const slotOverdue = (d, shift)=>{
+    if(!_firstDataDay || d < _firstDataDay) return false;
+    const ds = ymdOf(ym, d);
+    if(ds >= _todayStr) return false;              // 今天（含）以後不標示，隔天才標
+    if(isOffDay(siteName, ym, d)) return false;
+    const t = parseShiftTimes(shift.label);
+    if(t && t.overnight && ds === _yStr && _nowMin + 1440 <= t.endMin + 60) return false; // 昨天的大夜還在登記時間內
+    return true;
+  };
+  let _missedCount = 0;
+  const _missedList = [];
 
   for(let d=1; d<=numDays; d++){
     const day = String(d);
@@ -5705,12 +5800,28 @@ async function renderMonthlyFeed(){
         });
       });
 
+      // 這個時段（目前顯示的冰箱）有沒有漏登
+      const _emptyN = feedIdx.filter(i => { const t = row && row.temps && row.temps[i];
+        return !t || !['min','now','max'].some(k => String(t[k] || '').trim() !== ''); }).length;
+      const _missed = _emptyN > 0 && slotOverdue(d, shift);
+      if(_missed){
+        tr.classList.add('feed-missed');
+        _missedCount++;
+        if(_missedList.length < 6) _missedList.push(`${Number(ym.slice(5))}/${d} ${tdShift.textContent}`);
+      }
+
       const tdSign = document.createElement('td');
-      const signTxt = (row && row.fridgeSigns)
-        ? [...new Set(feedIdx.map(i => row.fridgeSigns[i] && row.fridgeSigns[i].name).filter(Boolean))].join('、')
-        : signerForArea(row, feedArea);
+      const signTxt = (row && feedArea)
+        ? [...new Set(feedIdx.map(i => signerForFridge(row, i, feedArea, siteName, feedIds[i], ymdOf(ym, d))).filter(Boolean))].join('、')
+        : ((row && row.sign) || '');
       tdSign.textContent = signTxt || '—';
       if(!signTxt) tdSign.className = 'feed-empty';
+      if(_missed){
+        tdSign.className = 'feed-missed-sign';
+        tdSign.textContent = _emptyN === feedIdx.length
+          ? '⚠ 未登記'
+          : `⚠ ${_emptyN} 台未登記${signTxt ? '（已登記：' + signTxt + '）' : ''}`;
+      }
       tr.appendChild(tdSign);
 
       const tdReason = document.createElement('td');
@@ -5728,6 +5839,7 @@ async function renderMonthlyFeed(){
       const endDay = d;
       const weekComplete = isWeekComplete(site, shiftDatas, startDay, endDay, siteName, ym);
       const checkers = await getSiteCheckers(siteName, ym);
+      if(_gen !== RENDER_GEN.feed) return;
       const saved = checkers[blockIndex];
       const designatedId = SITE_DEFAULT_CHECKER_ID[siteName];
       const designatedName = getSiteDefaultCheckerName(siteName);
@@ -5801,6 +5913,17 @@ async function renderMonthlyFeed(){
     }
   }
 
+  if(_gen !== RENDER_GEN.feed) return;
+  {
+    const mb = document.getElementById('feedMissedBar');
+    if(mb){
+      if(_missedCount){
+        mb.innerHTML = `⚠ 本月${feedArea ? '「' + escapeHtml(feedArea) + '」' : ''}有 ${_missedCount} 個時段未登記（下方紅底標示），請提醒登記人員補登`
+          + `<small>${escapeHtml(_missedList.join('、'))}${_missedCount > _missedList.length ? ' …' : ''}</small>`;
+        mb.style.display = '';
+      } else { mb.style.display = 'none'; mb.innerHTML = ''; }
+    }
+  }
   await renderVaccineCharts(siteName, site, ym, shiftDatas);
   await renderApprovalCard(siteName, ym);
   await renderAbnSectionGrid(siteName, ym);
@@ -5852,7 +5975,9 @@ async function setApproval(siteName, ym, data){
 }
 
 async function renderAbnSectionGrid(siteName, ym){
+  const _gen = ++RENDER_GEN.abnGrid;
   const items = await scanMonthAbnormal(siteName, ym);
+  if(_gen !== RENDER_GEN.abnGrid) return;
   const badge = document.getElementById('abnCountBadgeGrid');
   const body = document.getElementById('abnTableBodyGrid');
   const empty = document.getElementById('abnEmptyMsgGrid');
@@ -5950,11 +6075,14 @@ async function checkMonthComplete(siteName, ym){
 }
 
 async function renderApprovalCard(siteName, ym){
+  const _gen = ++RENDER_GEN.approval;
   const approval = await getApproval(siteName, ym);
+  if(_gen !== RENDER_GEN.approval) return;
   const card = document.getElementById('approvalCard');
   if(!card) return;
 
   const isComplete = await checkMonthComplete(siteName, ym);
+  if(_gen !== RENDER_GEN.approval) return;
 
   if(approval && approval.approved){
     card.innerHTML = `
@@ -6207,7 +6335,7 @@ async function buildPdfArea(){
         const shiftData = shiftDataMap[shift.key];
         const row = shiftData.rows ? shiftData.rows[day] : null;
         const t = row && row.temps && row.temps[fridgeIdx] ? row.temps[fridgeIdx] : {min:'',now:'',max:''};
-        const sign = signerForFridge(row, fridgeIdx, pdfArea);
+        const sign = signerForFridge(row, fridgeIdx, pdfArea, siteName, pdfFridgeIds[fridgeIdx], ymdOf(ym, day));
 
         let rowAbnormal = false;
         const detailParts = [];
@@ -6737,9 +6865,17 @@ function applyLogin(user){
     shiftSelect.value = ovn.key;
     setTimeout(()=> showSuccessToast(`🌙 已自動切換到 ${Number(ys.slice(5,7))}/${Number(ys.slice(8))} 的大夜時段（凌晨登記算前一天）`, 3500), 600);
   } else {
+    // 每次登入一律回到「今天」：避免電腦整晚沒關、日期停在前一位看過的日期，登記到錯的日子
+    const td = todayDateValue();
+    if(dateSelectEl.value !== td){
+      dateSelectEl.value = td;
+      try{ _prevDateValue = td; }catch(e){}
+      monthSelect.value = td.slice(0, 7);
+    }
+    try{ dateSelectEl.max = td; }catch(e){}
     // 依登入時間自動選時段：選「已經開始」的最後一個時段（例如 16:30 → 下午；還沒到第一個時段 → 上午）
     const autoKey = currentShiftKeyByTime(siteSelect.value);
-    if(autoKey && dateSelectEl.value === todayDateValue()) shiftSelect.value = autoKey;
+    if(autoKey) shiftSelect.value = autoKey;
   }
   refreshAll();
   setTimeout(updateTopbarHeight, 50);
@@ -6928,38 +7064,6 @@ function renderAdminChips(){
   });
 }
 
-/* ===================== 異動紀錄 ===================== */
-// 存在 kv/temp-log-audit-log：最新的在前面，最多保留 300 筆。寫入失敗不影響原本的操作。
-const AUDIT_LOG_KEY = 'temp-log-audit-log';
-const AUDIT_LOG_MAX = 300;
-async function logAdminAction(text){
-  if(!USE_CLOUD || !text) return;
-  try{
-    await cloudAtomicUpdate(AUDIT_LOG_KEY, cur=>{
-      const list = Array.isArray(cur) ? cur : [];
-      list.unshift({ t: new Date().toISOString(), by: currentUser ? currentUser.id : '', byName: currentUser ? currentUser.name : '', action: String(text) });
-      return list.slice(0, AUDIT_LOG_MAX);
-    });
-  }catch(e){ console.warn('異動紀錄寫入失敗（不影響操作）', e); }
-  const ov = document.getElementById('adminOverlay');
-  if(ov && !ov.classList.contains('hidden')) renderAuditLog();
-}
-async function renderAuditLog(){
-  const box = document.getElementById('auditList');
-  if(!box) return;
-  if(!USE_CLOUD){ box.innerHTML = '<div class="staff-empty">預覽環境沒有連到雲端資料庫。</div>'; return; }
-  let list = [];
-  try{ const raw = await cloudGetRaw(AUDIT_LOG_KEY); list = raw ? (JSON.parse(raw) || []) : []; }
-  catch(e){ box.innerHTML = '<div class="staff-empty">讀取失敗，請確認網路後重新開啟系統管理。</div>'; return; }
-  if(!Array.isArray(list) || !list.length){ box.innerHTML = '<div class="staff-empty">還沒有異動紀錄</div>'; return; }
-  const p = n => String(n).padStart(2,'0');
-  box.innerHTML = list.slice(0, 50).map(l=>{
-    const d = new Date(l.t);
-    const ts = isNaN(d) ? '' : `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-    return `<div class="audit-row"><time>${ts}</time>${escapeHtml(l.byName || '')}${l.by ? `（${escapeHtml(l.by)}）` : ''} ${escapeHtml(l.action || '')}</div>`;
-  }).join('');
-}
-
 async function persistAdminChange(okMsg){
   let saved = false;
   try{ saved = await saveAdminConfig(); }
@@ -6968,7 +7072,6 @@ async function persistAdminChange(okMsg){
     alert('⚠ 儲存失敗，請稍後再試一次。');
     return;
   }
-  if(saved) logAdminAction(okMsg);
   showSuccessToast(saved ? `✅ ${okMsg}` : `✅ ${okMsg}（尚未接雲端，重新整理後會恢復）`, saved ? 1600 : 2600);
   try{ await refreshAll(); }catch(e){}
   try{ detectNewStaff(_lastRosterEntries); }catch(e){}
@@ -6983,7 +7086,7 @@ async function removeAdmin(id){
   const i = ADMIN_IDS.indexOf(id);
   if(i >= 0) ADMIN_IDS.splice(i, 1);
   renderAdminPanel();
-  await persistAdminChange(`移除管理員 ${label}`);
+  await persistAdminChange(`已移除管理員 ${label}`);
 }
 
 function updateAdminAddHint(){
@@ -7015,7 +7118,7 @@ async function addAdmin(){
   input.value = '';
   hint.textContent = '';
   renderAdminPanel();
-  await persistAdminChange(`新增管理員 ${found.person.name}（${id}）`);
+  await persistAdminChange(`已新增管理員 ${found.person.name}`);
 }
 
 function renderStaffSiteControls(){
@@ -7126,7 +7229,7 @@ async function addStaff(){
   hint.className = 'admin-form-hint found';
   hint.textContent = `已新增 ${name}（${id}）到${site}。`;
   renderAdminPanel();
-  await persistAdminChange(`新增員工 ${name}（${id}）到${site}`);
+  await persistAdminChange(`已新增 ${name}`);
 }
 
 async function moveStaffSite(id, fromSite, toSite, selEl){
@@ -7140,7 +7243,7 @@ async function moveStaffSite(id, fromSite, toSite, selEl){
   STAFF[toSite].push(p);
   await removeExtraStaffEntry(id);
   renderAdminPanel();
-  await persistAdminChange(`將 ${p.name}（${id}）從${fromSite}改到${toSite}`);
+  await persistAdminChange(`已將 ${p.name} 改到${toSite}`);
 }
 
 async function deleteStaff(id, site){
@@ -7158,7 +7261,7 @@ async function deleteStaff(id, site){
   // 避免班表系統同步時又把他當成「新員工」跳出來提示
   await addIgnoredNewStaffId(id);
   renderAdminPanel();
-  await persistAdminChange(`刪除員工 ${p.name}（${id}，${site}）`);
+  await persistAdminChange(`已刪除 ${p.name}`);
 }
 
 async function renderMailCard(){
@@ -7206,7 +7309,6 @@ async function saveMailCfg(){
   try{
     await storageSetWithRetry(MAIL_CFG_KEY, JSON.stringify({ url, to, updatedAt:new Date().toISOString(), updatedBy: currentUser ? currentUser.id : '' }));
     _mailCfg = null;
-    logAdminAction(`修改月底檢核完成通知信設定（${url ? '已設定寄信程式' : '未設定寄信程式'}${Object.keys(to).length ? '；自訂收件：' + Object.keys(to).map(k => k + ' ' + to[k]).join('、') : ''}）`);
     await renderMailCard();
     hint.textContent = '✓ 已儲存通知設定。' + (url ? '建議按「寄測試信」確認能收到。' : '');
   }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
@@ -7228,8 +7330,6 @@ function openAdminPanel(){
   if(!isCurrentUserAdmin()) return;
   renderAdminPanel();
   renderMailCard();
-  renderAuditLog();
-  try{ detectNewStaff(_lastRosterEntries); }catch(e){}
   adminOverlayEl.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -7430,6 +7530,13 @@ function updateFridgeHint(){
   hint.textContent = msg;
 }
 
+// 某個（舊）設定裡這台冰箱的位置
+function fridgeAreaOfDef(cfg, id){
+  const areas = (cfg && cfg.areas) || [];
+  const a = cfg && cfg.defs && cfg.defs[id] ? cfg.defs[id].area : '';
+  if(areas.length < 2) return '';
+  return areas.includes(a) ? a : areas[0];
+}
 async function saveFridgeConfig(){
   const err = fridgeDraftError();
   if(err){ updateFridgeHint(); return; }
@@ -7439,8 +7546,7 @@ async function saveFridgeConfig(){
   const before = fridgeIdsFor(site, eff);
   const afterIds = _fridgeDraft.items.map(x => x.id);
   const listChanged = before.join('|') !== afterIds.join('|');
-  const changeSummary = document.getElementById('fridgeHint').textContent;
-  if(!confirm(`確定要儲存${site}的冰箱設定嗎？\n\n${changeSummary}`)) return;
+  if(!confirm(`確定要儲存${site}的冰箱設定嗎？\n\n${document.getElementById('fridgeHint').textContent}`)) return;
 
   const prev = JSON.parse(JSON.stringify(FRIDGE_CFG[site]));
   const c = FRIDGE_CFG[site];
@@ -7448,7 +7554,16 @@ async function saveFridgeConfig(){
     if(!c.defs[x.id]) c.defs[x.id] = { name: x.name.trim() };
     else c.defs[x.id].name = x.name.trim();
     c.defs[x.id].vaccine = !!x.vaccine;
-    if((_fridgeDraft.areas || []).length >= 2) c.defs[x.id].area = x.area;
+    if((_fridgeDraft.areas || []).length >= 2){
+      const oldArea = prev.defs && prev.defs[x.id] ? fridgeAreaOfDef(prev, x.id) : '';
+      if(oldArea && oldArea !== x.area){
+        // 記錄搬移：今天以前的紀錄仍算在原本的位置
+        const hist = (Array.isArray(c.defs[x.id].areaHist) ? c.defs[x.id].areaHist : fridgeAreaHist(site, x.id)).slice();
+        hist.push({ until: todayDateValue(), area: oldArea });
+        c.defs[x.id].areaHist = hist;
+      }
+      c.defs[x.id].area = x.area;
+    }
   });
   c.vaccineInit = true;
   c.areas = [...(_fridgeDraft.areas || [])];
@@ -7473,7 +7588,6 @@ async function saveFridgeConfig(){
   }
   Object.keys(_memCache).forEach(k=>{ delete _memCache[k]; delete _memCacheTime[k]; });
   _fridgeDraft = null;
-  logAdminAction(`修改${site}冰箱設定（生效月份 ${eff}）${changeSummary ? '：' + changeSummary : ''}`);
   renderFridgeAdmin();
   showSuccessToast(`✅ 已儲存${site}的冰箱設定`);
   try{ await refreshAll(); }catch(e){}
@@ -7615,6 +7729,7 @@ function buildVaccineChartSvg(o){
 }
 
 async function renderVaccineCharts(siteName, site, ym, shiftDatas){
+  const _gen = ++RENDER_GEN.vacc;
   const wrap = document.getElementById('vaccineChartsWrap');
   if(!wrap) return;
   wrap.innerHTML = '';
@@ -7623,6 +7738,7 @@ async function renderVaccineCharts(siteName, site, ym, shiftDatas){
   if(!vacIdx.length) return;
   const numDays = daysInMonth(ym);
   const vChecks = await getVaccineChecks(siteName, ym);
+  if(_gen !== RENDER_GEN.vacc) return;
   const checkerId = SITE_VACCINE_CHECKER_ID[siteName];
   const checkerName = getVaccineCheckerName(siteName);
   const stampTitle = checkerId ? getStampInfo(checkerId).title : '藥師';
@@ -7664,7 +7780,7 @@ async function renderVaccineCharts(siteName, site, ym, shiftDatas){
         values.push(row && row.temps ? row.temps[fIdx] || null : null);
         // 分樓層登記時，取這台冰箱所在位置的登記人（例如 1F 的人），不要把 1F、B1 兩人的名字混在一起
         const fArea = fridgeAreaOf(siteName, ids[fIdx]);
-        signs.push(signerForFridge(row, fIdx, fArea));
+        signs.push(signerForFridge(row, fIdx, fArea, siteName, ids[fIdx], ymdOf(ym, d)));
       });
     }
     // 抬頭比照紙本：115年10月冰箱溫度登記表(7)——括號內取冰箱名稱裡的編號，沒有數字就用名稱
@@ -7859,7 +7975,6 @@ async function saveRoleConfig(){
     return;
   }
   _roleDraft = null;
-  logAdminAction('修改組長與週檢核者：' + summary.replace(/\n/g, '；'));
   renderAdminPanel();
   showSuccessToast('✅ 已儲存組長與週檢核者');
   try{ await refreshAll(); }catch(e){}
@@ -8007,7 +8122,6 @@ document.getElementById('backupDownloadBtn').addEventListener('click', async ()=
   hint.className = 'admin-form-hint'; hint.textContent = '';
   try{
     const n = await downloadFullBackup(true);
-    logAdminAction(`下載完整備份（${n} 筆資料）`);
     hint.className = 'admin-form-hint found';
     hint.textContent = `✓ 已下載備份檔，共 ${n} 筆資料。請把檔案存到醫院電腦或共用資料夾，不要只放在手機裡。`;
     showSuccessToast('✅ 備份完成');
@@ -8038,7 +8152,7 @@ document.getElementById('backupRestoreFile').addEventListener('change', async e=
   if(!data || data.format !== BACKUP_FORMAT || !data.docs || typeof data.docs !== 'object'){
     alert('這個檔案不是本系統的備份檔，請選擇「冰箱溫度登記_完整備份_….json」。'); return;
   }
-  const keys = Object.keys(data.docs).filter(k => typeof data.docs[k] === 'string' && k !== BACKUP_META_KEY && k !== AUDIT_LOG_KEY);
+  const keys = Object.keys(data.docs).filter(k => typeof data.docs[k] === 'string' && k !== BACKUP_META_KEY);
   const months = new Set(keys.filter(k => k.startsWith('temp-log-v2:')).map(k => k.split(':').slice(1).join(' ')));
   if(!confirm(`要用這份備份還原嗎？\n\n備份時間：${fmtDateTime(data.exportedAt)}\n備份人員：${data.exportedBy || '不明'}\n內容：${keys.length} 筆資料（${months.size} 個院區月份）\n\n⚠ 還原會用備份檔的內容「取代」雲端上同名的資料。\n備份之後才新增的登記，如果在同一個月份裡，會被蓋掉。`)) return;
   if(!confirm('最後確認：真的要還原嗎？\n\n按「確定」後，系統會先自動下載一份「還原前」的備份，再開始還原。')) return;
@@ -8064,7 +8178,6 @@ document.getElementById('backupRestoreFile').addEventListener('change', async e=
   } else {
     hint.className = 'admin-form-hint found';
     hint.textContent = `✓ 已還原 ${ok} 筆資料。頁面即將重新整理，套用還原後的設定。`;
-    await logAdminAction(`從備份檔還原 ${ok} 筆資料（備份時間 ${fmtDateTime(data.exportedAt)}）`);
     setTimeout(()=> location.reload(), 2500);
   }
 });
@@ -8131,7 +8244,7 @@ async function runAutoSnapshot(){
     const doMonthly = state.lastMonth !== curYm;
     let dCount = 0, mCount = 0;
     for(const key of Object.keys(docs)){
-      if(key === BACKUP_META_KEY || key === AUDIT_LOG_KEY) continue;
+      if(key === BACKUP_META_KEY) continue;
       const v = docs[key];
       if(v.length > CLOUD_DOC_LIMIT) continue;
       const h = strHash(v);
@@ -8261,7 +8374,6 @@ async function restoreSnapshot(key, v){
       await writeSnapDoc(`snap:${key}:r${Date.now()}`, current, { snapOf: key, snapDate: localDateStr() + ' ' + new Date().toTimeString().slice(0,5), snapKind: 'restore' });
     }
     await cloudSetRaw(key, v.value);
-    await logAdminAction(`將「${label}」回復到 ${v.snapDate} 開始前的狀態`);
     Object.keys(_memCache).forEach(k=>{ delete _memCache[k]; delete _memCacheTime[k]; });
     Object.keys(_approvalMemCache).forEach(k=>{ delete _approvalMemCache[k]; });
     showSuccessToast('✅ 已回復');
