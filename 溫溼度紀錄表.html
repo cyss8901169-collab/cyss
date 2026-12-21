@@ -1216,7 +1216,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-15g</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-21b</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1265,6 +1265,24 @@
       <h3>🧑‍⚕️ 組長與週檢核者</h3>
       <div class="adm-desc">每個院區的組長（月底核定、確認異常）與週檢核者（每週簽名檢核）。只能從該院區的員工名單中選人。換人後，已完成的週檢核與月底核定不受影響（紀錄上保留當時簽名的人），之後的簽核由新指定的人負責。</div>
       <div id="admRoles"></div>
+    </div>
+
+    <!-- 班表綁定班別 -->
+    <div class="adm-section">
+      <h3>📋 班表綁定班別</h3>
+      <div class="adm-desc">斗六院區會依班表顯示「今日應登記人員」與新進人員提醒，下面是算作「應登記」的班別。輸入班別代碼按「加入」（要跟班表上的寫法一致），按 ✕ 移除，改好後按「儲存班別設定」。比對時只看主代碼：週末加「#」（如 SD#）、後面加「/」註記（如 B8/E）的都算同一個班別。虎尾、藥庫沒有綁定班表，不受影響。</div>
+      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:6px">目前算作應登記的班別</div>
+      <div class="adm-chips" id="admShiftChips"></div>
+      <div class="adm-row" style="margin-top:10px">
+        <input class="adm-input" id="admShiftInput" placeholder="輸入班別代碼，例如 A8" maxlength="12" style="flex:0 1 220px"
+          oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') adminShiftAddInput()">
+        <button class="adm-btn ghost small" onclick="adminShiftAddInput()">＋ 加入</button>
+      </div>
+      <div class="adm-row" style="margin-top:12px">
+        <button class="adm-btn" onclick="adminShiftSave()">儲存班別設定</button>
+        <button class="adm-btn ghost" onclick="adminShiftReset()">復原未儲存的修改</button>
+        <span id="admShiftDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
+      </div>
     </div>
 
     <!-- 月底檢核完成通知信 -->
@@ -1794,6 +1812,7 @@ function applyDeptConfig(data) {
   if(!data || !data.campuses) return;
   DEPT_FLOORS = data.floors ? JSON.parse(JSON.stringify(data.floors)) : {};
   DEPT_ORDERS = data.orders ? JSON.parse(JSON.stringify(data.orders)) : {};
+  SHIFT_CODES_CFG = Array.isArray(data.shiftCodes) && data.shiftCodes.length ? data.shiftCodes.map(normShift).filter(Boolean) : null;
   OFF_DAYS = JSON.parse(JSON.stringify(OFF_DAYS_DEFAULT));
   if(data.offDays) Object.keys(data.offDays).forEach(c => { OFF_DAYS[c] = { weekend: !!data.offDays[c].weekend, holiday: !!data.offDays[c].holiday }; });
   HOLIDAYS = data.holidays && typeof data.holidays === 'object' ? { ...data.holidays } : { ...HOLIDAYS_DEFAULT };
@@ -3169,14 +3188,20 @@ async function syncStaffNamesFromSchedule() {
 
 // ══════════ 依班表顯示今日應登記人員（唯讀查詢班表系統，讀取失敗不影響本系統其他功能）══════════
 // ══════════ 新進人員提醒（唯讀比對班表，不會自動新增任何人員）══════════
-// 比對「本月班表上有 B8/SD/HD 班別的員編」與員工名單，找出班表上有班、但還沒加入名單的人。
+// 比對「本月班表上有應登記班別（系統管理可設定，預設 B8/SD/HD）的員編」與員工名單，找出班表上有班、但還沒加入名單的人。
 function normShift(code) { return String(code == null ? '' : code).trim().toUpperCase(); }
 // 班別「主代碼」：班表上週末的班別會加「#」（如 SD#、HD#），有些班別後面會加「/E」「/1」等註記（如 B8/E），
 // 比對應登記班別時只看主代碼，所以 SD#、B8/E 都算 SD、B8
 function baseShift(code) { return normShift(code).split('/')[0].replace(/#+$/, '').trim(); }
+// 應登記班別：管理員在「系統管理 → 班表綁定班別」設定（存在 config_depts.shiftCodes）；沒設定時用預設 B8、SD、HD
+const SHIFT_CODES_DEFAULT = ['B8', 'SD', 'HD'];
+let SHIFT_CODES_CFG = null;
+function onDutyCodes() {
+  const list = (SHIFT_CODES_CFG && SHIFT_CODES_CFG.length) ? SHIFT_CODES_CFG : (window.ON_DUTY_SHIFT_CODES || SHIFT_CODES_DEFAULT);
+  return list.map(normShift).filter(Boolean);
+}
 function isOnDutyShift(code) {
-  const codes = (window.ON_DUTY_SHIFT_CODES || []).map(normShift);
-  return codes.includes(baseShift(code));
+  return onDutyCodes().includes(baseShift(code));
 }
 function normEmpId(id) { return String(id == null ? '' : id).trim().toUpperCase(); }
 function currentMonthKey() {
@@ -3192,7 +3217,6 @@ async function scanRosterForNewStaff() {
   if(typeof window.fetchScheduleMonth !== 'function') return result;
   const entries = await window.fetchScheduleMonth(monthKey);
   result.status = (window.scheduleMonthStatus || {})[monthKey] || 'ok';
-  const codes = (window.ON_DUTY_SHIFT_CODES || []).map(normShift);
   const knownIds = new Set(STAFF.map(s => normEmpId(s.id)));
   const staffByName = {};
   STAFF.forEach(s => { const n = normName(s.name); if(n) staffByName[n] = s; });
@@ -3316,7 +3340,7 @@ async function renderOnDutyStaff() {
     if(onDuty.length) {
       box.innerHTML = `📋 <strong>依班表，今日應登記人員：</strong>${onDuty.map(r => r.name).join('、')}`;
     } else {
-      box.innerHTML = `📋 依班表查詢，今日暫無符合班別（B8/SD/HD）的應登記人員，或班表尚未發布。`;
+      box.innerHTML = `📋 依班表查詢，今日暫無符合班別（${escHtml(onDutyCodes().join('/'))}）的應登記人員，或班表尚未發布。`;
     }
   } catch(e) {
     if(currentArea.split('_')[0] !== campus || !usesSchedule()) return;
@@ -5120,6 +5144,7 @@ function renderAdminPage() {
   renderAdminBackups();
   renderAdminMail();
   renderAdminRoles();
+  renderAdminShifts();
   renderAdminDepts();
   const hb = document.getElementById('admHolidays'); if(hb) hb.innerHTML = renderAdminHolidays();
   renderAdminSince();
@@ -5127,6 +5152,61 @@ function renderAdminPage() {
   renderAdminStaffTable();
   renderAdminPending();
   renderAdminLog();
+}
+
+// ── 班表綁定班別 ──
+let shiftDraft = null;
+function shiftDirty() { return !!shiftDraft && shiftDraft.join('|') !== onDutyCodes().join('|'); }
+async function renderAdminShifts() {
+  if(!shiftDraft) shiftDraft = onDutyCodes().slice();
+  const chips = document.getElementById('admShiftChips');
+  if(!chips) return;
+  chips.innerHTML = shiftDraft.length ? shiftDraft.map((c, i) =>
+    `<span class="adm-chip"><span class="cid">${escHtml(c)}</span><button title="移除班別" aria-label="移除班別 ${escHtml(c)}" onclick="adminShiftRemove(${i})">✕</button></span>`).join('')
+    : `<span class="adm-desc" style="margin:0;color:var(--red)">至少要有一個班別</span>`;
+  document.getElementById('admShiftDirty').textContent = shiftDirty() ? '● 有尚未儲存的修改' : '';
+}
+// 班表本月、下個月出現過的班別主代碼（唯讀查詢；查不到回傳 null）
+async function scheduleShiftSet() {
+  if(typeof window.fetchScheduleMonth !== 'function') return null;
+  const set = new Set(); let ok = false;
+  for(const mk of [currentMonthKey(), addMonths(currentMonthKey(), 1)]) {
+    try {
+      const entries = (await window.fetchScheduleMonth(mk)) || {};
+      Object.values(entries).forEach(days => Object.values(days || {}).forEach(code => { const b = baseShift(code); if(b) { set.add(b); ok = true; } }));
+    } catch(e) {}
+  }
+  return ok ? set : null;
+}
+async function adminShiftAdd(code) {
+  const c = baseShift(code);
+  if(!c) return;
+  if(!/^[A-Z0-9\u4e00-\u9fff().\-]{1,12}$/.test(c)) { showToast('班別代碼只能是英文、數字、中文或 ( ) . -，最多 12 個字', 'warn'); return; }
+  if(shiftDraft.includes(c)) { showToast(`已有「${c}」`, 'warn'); return; }
+  // 跟班表比對：本月、下個月班表上都找不到這個班別時，提醒確認是否打錯
+  const known = await scheduleShiftSet();
+  if(known && !known.has(c) && !confirm(`本月和下個月的班表上找不到「${c}」這個班別，可能是打錯了（要跟班表上的寫法一致）。\n\n仍要加入嗎？`)) return;
+  shiftDraft.push(c);
+  renderAdminShifts();
+}
+function adminShiftAddInput() {
+  const el = document.getElementById('admShiftInput');
+  const v = (el.value || '').trim();
+  if(!v) { showToast('請輸入班別代碼', 'warn'); return; }
+  el.value = '';
+  adminShiftAdd(v.toUpperCase());
+}
+function adminShiftRemove(i) { shiftDraft.splice(i, 1); renderAdminShifts(); }
+function adminShiftReset() { shiftDraft = null; renderAdminShifts(); }
+function adminShiftSave() {
+  if(!shiftDraft || !shiftDraft.length) { showToast('至少要有一個班別', 'warn'); return; }
+  if(!shiftDirty()) { showToast('目前沒有需要儲存的修改', 'warn'); return; }
+  const before = onDutyCodes().join('、'), after = shiftDraft.join('、');
+  if(!confirm(`確定要把斗六「應登記」的班別改成：${after} 嗎？\n\n（原本：${before}）`)) return;
+  const list = shiftDraft.slice();
+  adminRun(() => adminMutate(CFG_DEPTS_DOC, deptsDocDefault, d => { d.shiftCodes = list; }).then(applyDeptConfig),
+    '班別設定已儲存', `修改班表綁定班別：${before} → ${after}`)
+    .then(ok => { if(ok) { shiftDraft = null; renderAdminShifts(); } });
 }
 
 function renderAdminChips() {
