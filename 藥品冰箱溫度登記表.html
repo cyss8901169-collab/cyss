@@ -1887,6 +1887,24 @@
   .fridge-area-chip button:hover{ background:#d3e0ee; color:var(--danger); }
   .admin-overlay .fridge-area-editor input.admin-input{ width:110px; font-size:16px; padding:6px 10px; }
   .admin-overlay .fridge-edit-row select.fridge-area-sel{ font-size:15px; padding:6px 8px; }
+  .sc-row{ display:grid; grid-template-columns:150px 1fr; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; cursor:pointer; background:#fff; }
+  .sc-row.active{ border-color:#1b4f8f; box-shadow:0 0 0 2px rgba(27,79,143,.15); background:#f5f9ff; }
+  .sc-row .sc-name{ font-weight:800; font-size:14px; }
+  .sc-row .sc-name small{ display:block; font-weight:500; color:var(--muted); font-size:12px; }
+  .sc-codes{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .sc-code{ display:inline-flex; align-items:center; gap:4px; padding:4px 4px 4px 10px; border-radius:8px; background:#e7f1fb; border:1px solid #bcd6f2; font-family:ui-monospace,Consolas,monospace; font-weight:700; color:#1b4f8f; font-size:14px; }
+  .sc-code button{ border:0; background:none; color:#7a8ea8; cursor:pointer; font-size:15px; width:22px; height:22px; border-radius:6px; }
+  .sc-code button:hover{ background:#d3e5f8; color:var(--danger); }
+  .sc-add{ display:inline-flex; gap:4px; }
+  .sc-add input{ width:90px; font-family:ui-monospace,Consolas,monospace; font-size:14px !important; padding:5px 8px !important; text-transform:uppercase; }
+  .sc-add button{ border:1px dashed #9db6d3; background:#fff; color:#1b4f8f; border-radius:8px; padding:4px 10px; cursor:pointer; font-size:13px; }
+  .sc-empty{ font-size:12.5px; color:#b3261e; }
+  .sc-suggest{ display:flex; flex-wrap:wrap; gap:6px; }
+  .sc-sug{ border:1px solid var(--line); background:#fff; border-radius:8px; padding:4px 10px; font-family:ui-monospace,Consolas,monospace; font-size:13.5px; cursor:pointer; }
+  .sc-sug small{ font-family:inherit; color:var(--muted); margin-left:4px; }
+  .sc-sug.used{ opacity:.45; }
+  .sc-sug:hover{ border-color:#1b4f8f; }
+  @media (max-width:560px){ .sc-row{ grid-template-columns:1fr; } }
   .hol-mini{ margin-top:16px; padding:12px 14px; border:1px solid #e3e9ef; border-radius:10px; background:#fbfcfd; }
   .hol-mini-title{ font-weight:800; font-size:14px; margin-bottom:4px; }
   .hol-mini-desc{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-bottom:6px; }
@@ -2135,6 +2153,19 @@
           <button type="button" class="admin-primary-btn" id="roleSaveBtn">儲存組長與週檢核者</button>
           <button type="button" class="admin-ghost-btn" id="roleResetBtn">復原未儲存的修改</button>
         </div>
+      </section>
+
+      <section class="admin-card">
+        <h3 class="admin-card-title"><span class="admin-card-icon i-role">🗓</span>班表對應班別（斗六院區）</h3>
+        <p class="admin-card-desc">登記時，系統會到班表系統找「這個時段排到下列班別的人」，在畫面上提示「本班別應為：○○○」（只是提醒，實際登記人員一律是登入的人）。週六、日／假日班表代碼後面的「#」會自動忽略，例如 SD# 視同 SD。一個班別只能對應一個時段。</p>
+        <div id="shiftCodeEditor"></div>
+        <div class="role-sub-title" style="margin-top:10px;">本月班表出現的班別（點一下加到上面選取的時段）</div>
+        <div class="sc-suggest" id="shiftCodeSuggest"></div>
+        <div class="admin-form-row" style="margin-top:12px;">
+          <button type="button" class="admin-primary-btn" id="shiftCodeSaveBtn">儲存班別對應</button>
+          <button type="button" class="admin-ghost-btn" id="shiftCodeResetBtn">復原未儲存的修改</button>
+        </div>
+        <div class="admin-form-hint" id="shiftCodeHint"></div>
       </section>
 
       <section class="admin-card">
@@ -3081,7 +3112,7 @@ async function detectNewStaff(rosterEntries){
 }
 
 // 頁面載入時，先套用之前手動新增過的員工，再開始跟班表系統同步
-const adminConfigReady = loadAdminConfig().then(()=> loadHolidayCfg());
+const adminConfigReady = loadAdminConfig().then(()=> Promise.all([loadHolidayCfg(), loadShiftCodeCfg()]));
 adminConfigReady.then(loadExtraStaff).then(()=>{
   // 頁面載入時就開始同步（不擋住其他初始化流程，失敗也不影響本系統正常使用）
   syncRosterDirectory();
@@ -3098,11 +3129,25 @@ const SHIFT_CODE_MAP = {
   pm:    ['A2', 'SA2', 'HA2'],
   night: ['P', 'SP', 'HP']
 };
+// 管理員在「系統管理 → 班表對應班別」修改過的對照，存在 temp-log-shift-codes；沒設定過就用上面的預設
+const SHIFT_CODE_CFG_KEY = 'temp-log-shift-codes';
+const DEFAULT_SHIFT_CODE_MAP = JSON.parse(JSON.stringify(SHIFT_CODE_MAP));
+function normShiftCode(code){ return String(code || '').trim().replace(/#.*$/, '').split('/')[0].trim().toUpperCase(); }
+async function loadShiftCodeCfg(){
+  try{
+    if(!(typeof hasStorage === 'function' && hasStorage())) return;
+    const r = await window.storage.get(SHIFT_CODE_CFG_KEY, true);
+    const v = r && r.value ? JSON.parse(r.value) : null;
+    if(v && v.map && typeof v.map === 'object'){
+      Object.keys(SHIFT_CODE_MAP).forEach(k => { SHIFT_CODE_MAP[k] = Array.isArray(v.map[k]) ? v.map[k].map(normShiftCode).filter(Boolean) : []; });
+    }
+  }catch(e){ if(!String(e).includes('not found')) console.warn('讀取班表對應班別失敗：', e); }
+}
 function mapShiftCodeToOurKey(code){
   // 班表在週六、日／假日會在代碼後面加「#」（例如 SD#、SA2#、P#），也可能有「/備註」，比對前先去掉
   const norm = String(code || '').trim().replace(/#.*$/, '').split('/')[0].trim();
   for(const [ourKey, codes] of Object.entries(SHIFT_CODE_MAP)){
-    if(codes.includes(norm)) return ourKey;
+    if(codes.includes(norm) || codes.includes(norm.toUpperCase())) return ourKey;
   }
   return null;
 }
@@ -7588,8 +7633,100 @@ async function removeHolidayMini(date, name){
   }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
 }
 
+let _scDraft = null, _scActive = 'am', _scSuggestCodes = null;
+function scShiftLabel(key){
+  const sh = (SITES['斗六院區'] || { shifts: [] }).shifts.find(x => x.key === key);
+  const m = sh ? sh.label.match(/^(.*?)（(.*?)）/) : null;
+  return m ? { name: m[1].replace('時段',''), time: m[2] } : { name: key, time: '' };
+}
+function renderShiftCodeEditor(){
+  const box = document.getElementById('shiftCodeEditor');
+  if(!box) return;
+  if(!_scDraft) _scDraft = JSON.parse(JSON.stringify(SHIFT_CODE_MAP));
+  box.innerHTML = '';
+  Object.keys(_scDraft).forEach(key=>{
+    const lab = scShiftLabel(key);
+    const row = document.createElement('div');
+    row.className = 'sc-row' + (key === _scActive ? ' active' : '');
+    row.dataset.key = key;
+    row.innerHTML = `<div class="sc-name">${escapeHtml(lab.name)}<small>${escapeHtml(lab.time)}</small></div><div class="sc-codes"></div>`;
+    const codesEl = row.querySelector('.sc-codes');
+    _scDraft[key].forEach(code=>{
+      const c = document.createElement('span'); c.className = 'sc-code';
+      c.innerHTML = `${escapeHtml(code)}<button type="button" title="移除">×</button>`;
+      c.querySelector('button').addEventListener('click', ev=>{ ev.stopPropagation(); _scDraft[key] = _scDraft[key].filter(x => x !== code); renderShiftCodeEditor(); });
+      codesEl.appendChild(c);
+    });
+    if(!_scDraft[key].length){ const e = document.createElement('span'); e.className = 'sc-empty'; e.textContent = '⚠ 沒有班別：這個時段不會顯示「本班別應為」'; codesEl.appendChild(e); }
+    const add = document.createElement('span'); add.className = 'sc-add';
+    add.innerHTML = `<input type="text" maxlength="8" placeholder="代碼"><button type="button">＋ 新增</button>`;
+    const doAdd = ()=>{ const v = normShiftCode(add.querySelector('input').value); if(v) scAddCode(key, v); };
+    add.querySelector('button').addEventListener('click', ev=>{ ev.stopPropagation(); doAdd(); });
+    add.querySelector('input').addEventListener('keydown', ev=>{ if(ev.key === 'Enter'){ ev.preventDefault(); doAdd(); } });
+    add.addEventListener('click', ev=> ev.stopPropagation());
+    codesEl.appendChild(add);
+    row.addEventListener('click', ()=>{ _scActive = key; renderShiftCodeEditor(); });
+    box.appendChild(row);
+  });
+  renderShiftCodeSuggest();
+  const dirty = JSON.stringify(_scDraft) !== JSON.stringify(SHIFT_CODE_MAP);
+  const hint = document.getElementById('shiftCodeHint');
+  if(hint && dirty) hint.textContent = '尚未儲存：按「儲存班別對應」後生效。';
+  else if(hint && hint.textContent.startsWith('尚未儲存')) hint.textContent = '';
+}
+function scAddCode(key, code){
+  const hint = document.getElementById('shiftCodeHint');
+  let moved = '';
+  Object.keys(_scDraft).forEach(k=>{ if(k !== key && _scDraft[k].includes(code)){ _scDraft[k] = _scDraft[k].filter(x => x !== code); moved = scShiftLabel(k).name; } });
+  if(!_scDraft[key].includes(code)) _scDraft[key].push(code);
+  renderShiftCodeEditor();
+  if(moved && hint) hint.textContent = `${code} 原本在「${moved}」，已改到「${scShiftLabel(key).name}」（尚未儲存）。`;
+}
+async function renderShiftCodeSuggest(){
+  const box = document.getElementById('shiftCodeSuggest');
+  if(!box) return;
+  if(_scSuggestCodes === null){
+    box.textContent = '讀取本月班表中…';
+    _scSuggestCodes = {};
+    try{
+      const ym = todayMonthValue();
+      const entries = await getScheduleSummaryForMonth(ym);
+      const ids = new Set((STAFF['斗六院區'] || []).map(p => p.id));
+      Object.entries(entries || {}).forEach(([emp, days])=>{
+        if(ids.size && !ids.has(emp)) return;
+        Object.values(days || {}).forEach(c=>{ const n = normShiftCode(c); if(n && /^[A-Z0-9]{1,6}$/.test(n)) _scSuggestCodes[n] = (_scSuggestCodes[n] || 0) + 1; });
+      });
+    }catch(e){}
+  }
+  const codes = Object.keys(_scSuggestCodes).sort();
+  box.innerHTML = '';
+  if(!codes.length){ box.innerHTML = '<span class="admin-form-hint">讀不到本月班表（班表系統可能還沒排或暫時連不上），可直接在上面輸入代碼新增。</span>'; return; }
+  const used = new Set(Object.values(_scDraft || {}).flat());
+  codes.forEach(code=>{
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'sc-sug' + (used.has(code) ? ' used' : '');
+    b.textContent = code;
+    b.title = used.has(code) ? '已對應到某個時段（點一下改到目前選取的時段）' : `加到「${scShiftLabel(_scActive).name}」`;
+    b.addEventListener('click', ()=> scAddCode(_scActive, code));
+    box.appendChild(b);
+  });
+}
+async function saveShiftCodeCfg(){
+  const hint = document.getElementById('shiftCodeHint');
+  const empty = Object.keys(_scDraft).filter(k => !_scDraft[k].length).map(k => scShiftLabel(k).name);
+  if(empty.length && !confirm(`「${empty.join('、')}」沒有對應任何班別，這個時段就不會顯示「本班別應為」。確定要儲存嗎？`)) return;
+  try{
+    await storageSetWithRetry(SHIFT_CODE_CFG_KEY, JSON.stringify({ map: _scDraft, updatedAt: new Date().toISOString(), updatedBy: currentUser ? currentUser.id : '' }));
+    Object.keys(SHIFT_CODE_MAP).forEach(k => { SHIFT_CODE_MAP[k] = _scDraft[k].slice(); });
+    _scDraft = null; renderShiftCodeEditor();
+    hint.textContent = '✓ 已儲存班別對應，登記畫面的「本班別應為」會依新的設定顯示。';
+    try{ refreshAll(); }catch(e){}
+  }catch(e){ hint.textContent = '⚠ 儲存失敗，請稍後再試。'; }
+}
+
 function openAdminPanel(){
   if(!isCurrentUserAdmin()) return;
+  _scDraft = null; _scSuggestCodes = null; loadShiftCodeCfg().then(renderShiftCodeEditor);
   renderAdminPanel();
   renderMailCard();
   _holidayDraft = null; loadHolidayCfg().then(renderHolidayMini);
@@ -7617,6 +7754,8 @@ document.addEventListener('keydown', e=>{
 document.getElementById('adminAddBtn').addEventListener('click', addAdmin);
 document.getElementById('mailSaveBtn').addEventListener('click', saveMailCfg);
 document.getElementById('holMiniAdd').addEventListener('click', addHolidayMini);
+document.getElementById('shiftCodeSaveBtn').addEventListener('click', saveShiftCodeCfg);
+document.getElementById('shiftCodeResetBtn').addEventListener('click', ()=>{ _scDraft = null; document.getElementById('shiftCodeHint').textContent = ''; renderShiftCodeEditor(); });
 // 舊版大區塊已移除；以下按鈕不存在時不綁定
 if(document.getElementById('holidayAddBtn')) document.getElementById('holidayAddBtn').addEventListener('click', addHolidayFromForm);
 if(document.getElementById('holidaySaveBtn')) document.getElementById('holidaySaveBtn').addEventListener('click', saveHolidayCfg);
