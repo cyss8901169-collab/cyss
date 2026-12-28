@@ -408,6 +408,22 @@
   .floor-bar button.active { background:#1e3a5f; border-color:#1e3a5f; color:white; box-shadow:0 2px 6px rgba(30,58,95,.25); }
   .floor-bar button.active .fb-sub { color:#dbe4f0; }
   .floor-bar button.empty { cursor:default; opacity:.6; border-style:dashed; }
+  .staff-list { max-height:360px; overflow-y:auto; margin:0 -4px; padding:0 4px; }
+  .staff-row { padding:7px 0; border-top:1px solid var(--gray-100); }
+  /* 分頁內的項目：寬螢幕排成多欄，減少下拉長度 */
+  .adm-tab-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); column-gap:18px; align-content:start; }
+  .staff-who { font-size:13px; line-height:1.6; }
+  .staff-who .cid { font-weight:800; font-variant-numeric:tabular-nums; margin-right:2px; }
+  .staff-ops { display:flex; gap:6px; margin-top:4px; }
+  .staff-ops .adm-select { flex:1 1 auto; min-width:0; padding:5px 8px; font-size:13px; }
+  .lim-grid { display:grid; grid-template-columns:auto 64px auto 1fr; align-items:center; gap:6px 6px; font-size:12px; }
+  .lim-grid .adm-input { width:100%; min-width:0; padding:6px 8px; }
+  .lim-grid label { justify-self:end; }
+  .adm-roles-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; }
+  .adm-role-card { padding:10px 12px; display:flex; flex-direction:column; min-width:0; }
+  .adm-role-title { font-size:14px; margin-bottom:6px; }
+  .adm-role-label { font-size:12px; font-weight:700; color:var(--gray-700); margin:6px 0 3px; }
+  .adm-role-card .adm-select { width:100%; min-width:0; }
   #monthTopBar { position:sticky; top:150px; z-index:85; background:white; border-radius:12px 12px 0 0; border-bottom:1.5px solid var(--gray-100); padding-bottom:2px; box-shadow:0 3px 8px rgba(0,0,0,0.05); }
   .month-floor-bar { padding:10px 12px 0; margin-bottom:6px; }
   .month-miss-banner { margin:8px 12px 10px; max-height:30vh; overflow-y:auto; background:var(--red); color:white; border-radius:10px; padding:10px 14px; }
@@ -620,6 +636,23 @@
   .adm-badge.douliu { background:#e0f2fe; color:#075985; }
   .adm-badge.huwei  { background:#dcfce7; color:#166534; }
   .adm-badge.store  { background:#fef3c7; color:#92400e; }
+  /* 院區代表色（系統管理各卡片、分頁共用；與員工名單的院區標籤同色系） */
+  .camp-douliu { --cc:#0369a1; --cc-bg:#e0f2fe; --cc-soft:#f0f8ff; }
+  .camp-huwei  { --cc:#15803d; --cc-bg:#dcfce7; --cc-soft:#f2fbf5; }
+  .camp-store  { --cc:#b45309; --cc-bg:#fef3c7; --cc-soft:#fffaf0; }
+  .camp-card { border:1.5px solid var(--cc); border-top:6px solid var(--cc); border-radius:10px; background:var(--cc-soft); }
+  .camp-card .adm-input, .camp-card .adm-select { background:white; }
+  /* 登記地點設定：分頁下方整塊用院區顏色框起來 */
+  .camp-panel { border:1.5px solid var(--cc); border-top:6px solid var(--cc); border-radius:12px; background:var(--cc-soft); padding:12px; }
+  .camp-panel .dept-edit-list { background:white; border-color:var(--cc-bg); }
+  .camp-panel .adm-input, .camp-panel .adm-select { background:white; }
+  .camp-panel-title { font-size:14px; font-weight:800; color:var(--cc); margin-bottom:8px; }
+  #admBackupList { max-height:210px; }
+  .camp-title { color:var(--cc); font-weight:800; }
+  .camp-title::before { content:''; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--cc); margin-right:6px; vertical-align:1px; }
+  .adm-tab[class*="camp-"] { border-color:var(--cc-bg); color:var(--cc); }
+  .camp-card .adm-btn:not(.ghost):not(.danger) { background:var(--cc); border-color:var(--cc); }
+  .adm-tab[class*="camp-"].active { background:var(--cc); border-color:var(--cc); color:white; }
   .adm-tag { display:inline-block; margin-left:4px; padding:1px 6px; border-radius:6px; font-size:11px; background:var(--gray-100); color:var(--gray-700); }
   .adm-ops { display:flex; gap:6px; align-items:center; }
   .adm-ops .adm-select { padding:5px 8px; font-size:12px; }
@@ -1092,7 +1125,7 @@
               <th style="padding:8px 10px;background:#f8fffe;font-weight:700;color:var(--gray-700);text-align:center;border-bottom:2px solid var(--teal-light);">最高溫度(℃)<br><span style="color:var(--red)">≦25</span></th>
               <th style="padding:8px 10px;background:#f8fffe;font-weight:700;color:var(--gray-700);text-align:center;border-bottom:2px solid var(--teal-light);">溼度(%)<br><span style="color:var(--red)">≦65</span></th>
               <th style="padding:8px 10px;background:#f8fffe;font-weight:700;color:var(--gray-700);text-align:center;border-bottom:2px solid var(--teal-light);">登記人員</th>
-              <th style="padding:8px 10px;background:#f8fffe;font-weight:700;color:var(--gray-700);text-align:center;border-bottom:2px solid var(--teal-light);">⚠ 異常原因說明<br><small style="font-weight:400;color:var(--gray-500)">溫>25℃ 或 溼≥66% 必填</small></th>
+              <th style="padding:8px 10px;background:#f8fffe;font-weight:700;color:var(--gray-700);text-align:center;border-bottom:2px solid var(--teal-light);">⚠ 異常原因說明<br><small style="font-weight:400;color:var(--gray-500)">溫度超標必填</small></th>
             </tr>
           </thead>
         </table>
@@ -1111,7 +1144,7 @@
               <th>最高溫度 (℃)<br><span style="color:var(--red);font-weight:800">≦25</span></th>
               <th>溼度 (%)<br><span style="color:var(--red);font-weight:800">≦65</span></th>
               <th>登記人員</th>
-              <th>⚠ 異常原因說明<br><small style="font-weight:400;color:var(--gray-500)">溫>25℃ 或 溼≥66% 必填</small></th>
+              <th>⚠ 異常原因說明<br><small style="font-weight:400;color:var(--gray-500)">溫度超標必填</small></th>
             </tr>
           </thead>
           <tbody id="logTbody"></tbody>
@@ -1216,7 +1249,7 @@
     <div class="adm-topbar">
       <div>
         <h2>⚙️ 系統管理</h2>
-        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-21b</span></p>
+        <p>這裡的設定會存到雲端，所有裝置立即生效。只有管理員看得到這個頁面。<span style="margin-left:8px;color:var(--gray-400)">程式版本：2026-12-28k</span></p>
       </div>
       <button class="adm-back" onclick="closeAdminPage()">← 返回登記</button>
     </div>
@@ -1260,51 +1293,13 @@
       </div>
     </div>
 
-    <!-- 組長與週檢核者 -->
-    <div class="adm-section">
-      <h3>🧑‍⚕️ 組長與週檢核者</h3>
-      <div class="adm-desc">每個院區的組長（月底核定、確認異常）與週檢核者（每週簽名檢核）。只能從該院區的員工名單中選人。換人後，已完成的週檢核與月底核定不受影響（紀錄上保留當時簽名的人），之後的簽核由新指定的人負責。</div>
-      <div id="admRoles"></div>
-    </div>
-
-    <!-- 班表綁定班別 -->
-    <div class="adm-section">
-      <h3>📋 班表綁定班別</h3>
-      <div class="adm-desc">斗六院區會依班表顯示「今日應登記人員」與新進人員提醒，下面是算作「應登記」的班別。輸入班別代碼按「加入」（要跟班表上的寫法一致），按 ✕ 移除，改好後按「儲存班別設定」。比對時只看主代碼：週末加「#」（如 SD#）、後面加「/」註記（如 B8/E）的都算同一個班別。虎尾、藥庫沒有綁定班表，不受影響。</div>
-      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:6px">目前算作應登記的班別</div>
-      <div class="adm-chips" id="admShiftChips"></div>
-      <div class="adm-row" style="margin-top:10px">
-        <input class="adm-input" id="admShiftInput" placeholder="輸入班別代碼，例如 A8" maxlength="12" style="flex:0 1 220px"
-          oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') adminShiftAddInput()">
-        <button class="adm-btn ghost small" onclick="adminShiftAddInput()">＋ 加入</button>
-      </div>
-      <div class="adm-row" style="margin-top:12px">
-        <button class="adm-btn" onclick="adminShiftSave()">儲存班別設定</button>
-        <button class="adm-btn ghost" onclick="adminShiftReset()">復原未儲存的修改</button>
-        <span id="admShiftDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
-      </div>
-    </div>
-
-    <!-- 月底檢核完成通知信 -->
-    <div class="adm-section">
-      <h3 style="display:flex;align-items:center;gap:10px"><span class="mail-icon">📧</span>月底檢核完成通知信</h3>
-      <div class="adm-desc">週檢核者完成<b>當月最後一次週檢核</b>（該月每一週都已檢核）時，系統會自動寄信通知該院區組長上線做月底核定，並寄副本給設定寄信程式的 Gmail。每個院區每月只寄一次。</div>
-      <div class="mail-label">寄信程式網址（Google Apps Script）</div>
-      <input class="adm-input" id="admMailWebhook" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
-      <div class="mail-label" style="margin-top:14px">各院區收件組長</div>
-      <div class="mail-table" id="admMailRows"></div>
-      <div class="adm-row" style="margin-top:14px">
-        <button class="adm-btn mail-save" onclick="adminSaveMail()">儲存通知設定</button>
-        <button class="adm-btn ghost" onclick="adminTestMail()">寄測試信（只寄給 Gmail 本人）</button>
-      </div>
-      <div class="adm-desc" id="admMailStatus" style="margin:8px 0 0"></div>
-    </div>
-
     <!-- 登記地點 -->
     <div class="adm-section">
       <h3>📍 登記地點設定</h3>
-      <div class="adm-desc">設定每個院區要登記哪些地點，以及顯示順序。標準一律為溫度 ≦25℃、溼度 ≦65%。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。第 1 個原始地點為主地點（月底核定存在它底下），不可移除。<br>先在「樓層選項」加入 1F、B1 等，再替每個地點選樓層：同一院區有兩個以上樓層時，登記畫面上方會出現樓層選單，同仁先選樓層再登記該樓層的地點；選「不分」的地點每個樓層都會顯示。<br>每個地點可勾選「假日免登記」：勾「週六、週日」或「國定假日」的地點，這些日子沒登記不算缺漏，週檢核、月底核定照常可簽（假日設定按儲存後立即生效，不受生效月份影響）。</div>
+      <div class="adm-desc">設定每個院區要登記哪些地點，以及顯示順序。溫溼度標準（預設溫度 ≦25℃、溼度 ≦65%）可在下方「🌡 溫溼度標準」個別設定。改名稱會套用到所有月份（含以前的報表）；新增、移除、調整順序則從你選的月份開始生效，以前的紀錄不受影響。第 1 個原始地點為主地點（月底核定存在它底下），不可移除。<br>先在「樓層選項」加入 1F、B1 等，再替每個地點選樓層：同一院區有兩個以上樓層時，登記畫面上方會出現樓層選單，同仁先選樓層再登記該樓層的地點；選「不分」的地點每個樓層都會顯示。<br>每個地點可勾選「假日免登記」：勾「週六、週日」或「國定假日」的地點，這些日子沒登記不算缺漏，週檢核、月底核定照常可簽（假日設定按儲存後立即生效，不受生效月份影響）。</div>
       <div class="adm-tabs" id="admDeptTabs"></div>
+      <div id="admDeptPanel" class="camp-panel camp-douliu">
+      <div class="camp-panel-title" id="admDeptPanelTitle"></div>
       <div class="adm-row" style="margin-bottom:10px">
         <span style="font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap">樓層選項：</span>
         <span class="adm-chips" id="admFloorChips" style="margin:0"></span>
@@ -1328,7 +1323,22 @@
         <button class="adm-btn ghost" onclick="adminDeptReset()">復原未儲存的修改</button>
         <span id="admDeptDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
       </div>
+      </div>
       <div id="admHolidays" style="margin-top:14px"></div>
+    </div>
+
+    <!-- 組長與週檢核者 -->
+    <div class="adm-section">
+      <h3>🧑‍⚕️ 組長與週檢核者</h3>
+      <div class="adm-desc">每個院區的組長（月底核定、確認異常）與週檢核者（每週簽名檢核）。只能從該院區的員工名單中選人。換人後，已完成的週檢核與月底核定不受影響（紀錄上保留當時簽名的人），之後的簽核由新指定的人負責。</div>
+      <div id="admRoles" class="adm-roles-grid"></div>
+    </div>
+
+    <!-- 溫溼度標準 -->
+    <div class="adm-section">
+      <h3>🌡 溫溼度標準</h3>
+      <div class="adm-desc">每個地點的溫度上限、溼度上限，以及超標時「原因與異常處理紀錄」是否必填。溫度上限同時套用在「溫度」「最高溫度」（藥庫為最高溫度與現在溫度）。<br>・<b>必填</b>：超標時要填原因與異常處理紀錄才能確認登記，並需組長確認，未確認不能月底核定。<br>・<b>不必填</b>：超標仍以紅字標示、列入異常處理記錄，但原因與處理紀錄可不填，也不需組長確認。<br>修改時選擇生效月份：從那個月開始用新設定，以前月份不受影響。</div>
+      <div id="admLimitRows"></div>
     </div>
 
     <!-- 開始登記日期 -->
@@ -1357,21 +1367,45 @@
       <div class="adm-desc" id="admNewShiftHint" style="margin:6px 0 0"></div>
       <div class="adm-row" style="margin-top:10px">
         <input class="adm-input" id="admSearch" placeholder="搜尋員編或姓名" style="flex:1" oninput="renderAdminStaffTable()">
-        <select class="adm-select" id="admFilterCampus" onchange="renderAdminStaffTable()">
-          <option value="">全部院區</option>
-          <option value="douliu">斗六</option>
-          <option value="huwei">虎尾</option>
-          <option value="store">藥庫</option>
-        </select>
+
       </div>
       <div class="adm-count" id="admStaffCount"></div>
-      <div class="adm-table-wrap">
-        <table class="adm-table">
-          <thead><tr><th>員工編號</th><th>姓名</th><th>院區</th><th>操作</th></tr></thead>
-          <tbody id="admStaffBody"></tbody>
-        </table>
-      </div>
+      <div id="admStaffTabs" style="margin-top:8px"></div>
+      <div id="admStaffBody"></div>
       <div class="adm-desc" style="margin-top:10px;margin-bottom:0">組長、週檢核者請在上方「組長與週檢核者」設定；在這裡改院區或刪除他們時會先提醒。</div>
+    </div>
+
+    <!-- 月底檢核完成通知信 -->
+    <div class="adm-section">
+      <h3 style="display:flex;align-items:center;gap:10px"><span class="mail-icon">📧</span>月底檢核完成通知信</h3>
+      <div class="adm-desc">週檢核者完成<b>當月最後一次週檢核</b>（該月每一週都已檢核）時，系統會自動寄信通知該院區組長上線做月底核定，並寄副本給設定寄信程式的 Gmail。每個院區每月只寄一次。</div>
+      <div class="mail-label">寄信程式網址（Google Apps Script）</div>
+      <input class="adm-input" id="admMailWebhook" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="mail-label" style="margin-top:14px">各院區收件組長</div>
+      <div class="mail-table" id="admMailRows"></div>
+      <div class="adm-row" style="margin-top:14px">
+        <button class="adm-btn mail-save" onclick="adminSaveMail()">儲存通知設定</button>
+        <button class="adm-btn ghost" onclick="adminTestMail()">寄測試信（只寄給 Gmail 本人）</button>
+      </div>
+      <div class="adm-desc" id="admMailStatus" style="margin:8px 0 0"></div>
+    </div>
+
+    <!-- 班表綁定班別 -->
+    <div class="adm-section">
+      <h3>📋 班表綁定班別</h3>
+      <div class="adm-desc">斗六院區會依班表顯示「今日應登記人員」與新進人員提醒，下面是算作「應登記」的班別。輸入班別代碼按「加入」（要跟班表上的寫法一致），按 ✕ 移除，改好後按「儲存班別設定」。比對時只看主代碼：週末加「#」（如 SD#）、後面加「/」註記（如 B8/E）的都算同一個班別。虎尾、藥庫沒有綁定班表，不受影響。</div>
+      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:6px">目前算作應登記的班別</div>
+      <div class="adm-chips" id="admShiftChips"></div>
+      <div class="adm-row" style="margin-top:10px">
+        <input class="adm-input" id="admShiftInput" placeholder="輸入班別代碼，例如 A8" maxlength="12" style="flex:0 1 220px"
+          oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter') adminShiftAddInput()">
+        <button class="adm-btn ghost small" onclick="adminShiftAddInput()">＋ 加入</button>
+      </div>
+      <div class="adm-row" style="margin-top:12px">
+        <button class="adm-btn" onclick="adminShiftSave()">儲存班別設定</button>
+        <button class="adm-btn ghost" onclick="adminShiftReset()">復原未儲存的修改</button>
+        <span id="admShiftDirty" style="font-size:12px;color:var(--amber);font-weight:700"></span>
+      </div>
     </div>
 
     <!-- 異動紀錄 -->
@@ -1688,6 +1722,42 @@ function ensureCloudConfig() {
 // 「現在溫度」就是原本的 temp 欄位，資料格式不變，只是多存一個 minTemp。
 const MIN_TEMP_CAMPUSES = ['store'];
 function usesMinTemp(campus) { return MIN_TEMP_CAMPUSES.includes(campus || currentArea.split('_')[0]); }
+
+// ══════════ 溫溼度標準 ══════════
+// 每個地點的溫度上限／溼度上限可在「系統管理 → 溫溼度標準」設定，存在地點的 limits：
+//   [{ from:'2027-01', t:25, h:65 }, …]（從某個月份開始生效，以前月份的判定不受影響）
+// 沒設定時用預設：溫度 ≦25℃、溼度 ≦65%。溫度上限同時套用在「溫度」「最高溫度」（藥庫為最高與現在溫度）。
+// tReq／hReq：溫度／溼度超標時「原因與異常處理紀錄」是否必填（必填＝需組長確認；不必填＝只標紅字提醒）
+const LIMIT_DEFAULT = { t: 25, h: 65, tReq: true, hReq: false };
+function limitsFor(areaKey, ym) {
+  const parts = String(areaKey || currentArea).split('_');
+  const campus = parts[0], key = parts.slice(1).join('_');
+  const dept = (CAMPUS_DEPTS[campus] || []).find(d => d.key === key);
+  const m = ym || currentMonth;
+  let cur = { ...LIMIT_DEFAULT };
+  if(dept && Array.isArray(dept.limits)) {
+    dept.limits.slice().sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : 0)
+      .forEach(l => { if(l && l.from <= m && isFinite(Number(l.t)) && isFinite(Number(l.h))) cur = {
+        t: Number(l.t), h: Number(l.h),
+        tReq: typeof l.tReq === 'boolean' ? l.tReq : LIMIT_DEFAULT.tReq,
+        hReq: typeof l.hReq === 'boolean' ? l.hReq : LIMIT_DEFAULT.hReq }; });
+  }
+  return cur;
+}
+function curLim() { return limitsFor(currentArea, currentMonth); }
+function overT(v, lim) { if(v === '' || v == null) return false; const n = parseFloat(v); return !isNaN(n) && n > lim.t; }
+function overH(v, lim) { if(v === '' || v == null) return false; const n = parseFloat(v); return !isNaN(n) && n > lim.h; }
+function isAbnEntry(e, lim) { return !!e && (overT(e.temp, lim) || overT(e.maxTemp, lim) || overH(e.humid, lim)); }
+function fmtLim(n) { return String(Number(n)); }
+// 嚴格管控的異常：超標項目設定為「必填」→ 原因、異常處理紀錄必填，且需組長確認
+function strictAbn(e, lim) {
+  if(!e) return false;
+  const tO = overT(e.temp, lim) || overT(e.maxTemp, lim), hO = overH(e.humid, lim);
+  return (tO && lim.tReq !== false) || (hO && !!lim.hReq);
+}
+function reasonNeeded(e, lim) { return strictAbn(e, lim); }
+// 顯示用：原因沒填時，必填的異常顯示「⚠ 未填寫」，不必填的顯示「—」
+function reasonMissingText(e, lim, text) { return reasonNeeded(e, lim) ? (text || '⚠ 未填寫') : '—'; }
 
 // ══════════ 假日免登記 ══════════
 // 每個登記地點可在「系統管理 → 登記地點設定」勾選「週六、週日免登記」「國定假日免登記」（存在地點的 offWeekend／offHoliday）。
@@ -2118,7 +2188,7 @@ function renderSupervisor() {
 }
 // ══════════ 月底核定開放條件 ══════════
 // 1. 當月已結束  2. 同院區每個部門整月上下午都已登記  3. 同院區每個部門每一週都已完成週檢核
-// 4. 本月每一筆異常（溫度／最高溫度 >25℃ 或溼度 ≥66%）都已由組長確認
+// 4. 本月每一筆異常（超過該地點的溫溼度標準）都已由組長確認
 // 回傳 null 代表可以核定；否則回傳 { msg（提示用）, html（畫面用）}
 function getSupervisorBlock() {
   const campus = currentArea.split('_')[0];
@@ -2150,7 +2220,7 @@ function getSupervisorBlock() {
       ['AM','PM'].forEach(s => {
         const e = log[d]?.[s];
         if(!e) return;
-        const abn = (e.temp && parseFloat(e.temp) > 25) || (e.maxTemp && parseFloat(e.maxTemp) > 25) || (e.humid && parseFloat(e.humid) >= 66);
+        const abn = strictAbn(e, limitsFor(area, currentMonth)); // 不必填的異常（例如溼度）不需組長確認
         if(abn && !e.confirmedBy) unconfirmedAbn.push(`${dept.label} ${String(d).padStart(2,'0')}日${s==='AM'?'上午':'下午'}`);
       });
     });
@@ -2368,7 +2438,7 @@ function campusMonthCheckStatus(campus, ym) {
     }
     Object.keys(log).forEach(d => ['AM','PM'].forEach(s => {
       const e = log[d]?.[s]; if(!e) return;
-      const abn = (e.temp && parseFloat(e.temp) > 25) || (e.maxTemp && parseFloat(e.maxTemp) > 25) || (e.humid && parseFloat(e.humid) >= 66);
+      const abn = strictAbn(e, limitsFor(area, ym));
       if(abn && !e.confirmedBy) unconfirmedAbn++;
     }));
     for(let w = 1; w <= weeks; w++) {
@@ -2925,9 +2995,10 @@ function renderTodayView() {
   const dispTemp    = fmtT(e.temp);
   const dispMaxTemp = fmtT(e.maxTemp);
 
-  const tempWarn = e.temp !== '' && parseFloat(e.temp) > 25;
-  const maxTempWarn = e.maxTemp !== '' && parseFloat(e.maxTemp) > 25;
-  const humWarn = e.humid !== '' && parseFloat(e.humid) >= 66;
+  const tvLim = curLim();
+  const tempWarn = overT(e.temp, tvLim);
+  const maxTempWarn = overT(e.maxTemp, tvLim);
+  const humWarn = overH(e.humid, tvLim);
   const needReason = tempWarn || maxTempWarn || humWarn;
 
   // Build day options（未來日期不列入選項）
@@ -3011,9 +3082,11 @@ function renderTodayView() {
         key: dept.key, label: dept.label, floor: dept.floor || '', areaKey,
         temp: fT(entry.temp), maxTemp: fT(entry.maxTemp), minTemp: fT(entry.minTemp), humid: entry.humid||'',
         reason: entry.reason||'',
-        tempWarn: entry.temp!==''&&parseFloat(entry.temp)>25,
-        maxWarn: entry.maxTemp!==''&&parseFloat(entry.maxTemp)>25,
-        humWarn: entry.humid!==''&&parseFloat(entry.humid)>=66,
+        lim: limitsFor(areaKey, currentMonth),
+        strict: strictAbn(entry, limitsFor(areaKey, currentMonth)),
+        tempWarn: overT(entry.temp, limitsFor(areaKey, currentMonth)),
+        maxWarn: overT(entry.maxTemp, limitsFor(areaKey, currentMonth)),
+        humWarn: overH(entry.humid, limitsFor(areaKey, currentMonth)),
         signedBy: entry.signedBy||'', time: entry.time||'',
         resolved: entry.resolved||'', handling: entry.handling||'', recovery: entry.recovery||'',
         confirmedBy: entry.confirmedBy||null,
@@ -3079,18 +3152,18 @@ function renderTodayView() {
           const live = `checkMaxTempDept('${dept.key}');refreshReasonWrap('${dept.key}')`;
           const tempField = (label) => `
           <div class="field-group">
-            <label>${label} <span>≦25</span></label>
+            <label>${label} <span>≦${fmtLim(dept.lim.t)}</span></label>
             <input type="tel" id="tf-temp-${dept.key}" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" ${attrs}
               value="${dept.temp}" class="${dept.tempWarn?'warn':''}"
-              oninput="filterDecimalInput(this);updateWarnClass(this,25);${live};autoNextField(this,'tf-${hasMin?'humid':'maxtemp'}-${dept.key}',4)"
+              oninput="filterDecimalInput(this);updateWarnClass(this,${dept.lim.t});${live};autoNextField(this,'tf-${hasMin?'humid':'maxtemp'}-${dept.key}',4)"
               onblur="fmtTempInput(this);setEntryByArea('${dept.areaKey}',${d},'${currentSession}','temp',this.value)">
           </div>`;
           const maxField = (label) => `
           <div class="field-group">
-            <label>${label} <span>≦25</span></label>
+            <label>${label} <span>≦${fmtLim(dept.lim.t)}</span></label>
             <input type="tel" id="tf-maxtemp-${dept.key}" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" ${attrs}
               value="${dept.maxTemp}" class="${dept.maxWarn?'warn':''}"
-              oninput="filterDecimalInput(this);updateWarnClass(this,25);${live};autoNextField(this,'tf-${hasMin?'mintemp':'humid'}-${dept.key}',4)"
+              oninput="filterDecimalInput(this);updateWarnClass(this,${dept.lim.t});${live};autoNextField(this,'tf-${hasMin?'mintemp':'humid'}-${dept.key}',4)"
               onblur="fmtTempInput(this);setEntryByArea('${dept.areaKey}',${d},'${currentSession}','maxTemp',this.value)">
           </div>`;
           const minField = `
@@ -3103,10 +3176,10 @@ function renderTodayView() {
           </div>`;
           const humidField = `
           <div class="field-group">
-            <label>溼度 (%) <span>≦65</span></label>
+            <label>溼度 (%) <span>≦${fmtLim(dept.lim.h)}</span></label>
             <input type="tel" id="tf-humid-${dept.key}" inputmode="numeric" pattern="[0-9]*" ${attrs}
               value="${dept.humid}" class="${dept.humWarn?'warn':''}"
-              oninput="filterIntInput(this);updateWarnClass(this,65);refreshReasonWrap('${dept.key}');autoNextField(this,${nextFirst},3)"
+              oninput="filterIntInput(this);updateWarnClass(this,${dept.lim.h});refreshReasonWrap('${dept.key}');autoNextField(this,${nextFirst},3)"
               onblur="fmtIntInput(this);setEntryByArea('${dept.areaKey}',${d},'${currentSession}','humid',this.value)">
           </div>`;
           return hasMin
@@ -3115,7 +3188,7 @@ function renderTodayView() {
         })()}
         <div id="maxwarn-${dept.key}" style="display:none;background:#fef2f2;border:1.5px solid #fecaca;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--red);font-weight:600;margin-bottom:6px;">⛔ ${usesMinTemp(campus) ? '溫度順序有誤：應為 最高 ≧ 現在 ≧ 最低' : '最高溫度不可小於溫度'}</div>
         <div id="reason-wrap-${dept.key}" style="display:${(dept.tempWarn||dept.maxWarn||dept.humWarn)?'block':'none'};margin-bottom:4px;">
-          <label style="font-size:11px;color:var(--red);font-weight:700;">⚠ 異常原因（必填）</label>
+          <label id="reason-label-${dept.key}" style="font-size:11px;color:var(--red);font-weight:700;">⚠ 異常原因${dept.strict ? '（必填）' : '（選填）'}</label>
           <div id="preset-reasons-${dept.key}" style="display:${(dept.reason||locked)?'none':'flex'};flex-wrap:wrap;gap:3px;margin:3px 0;">
             ${['空調設備故障','空調排程未啟動','人員進出頻繁，冷氣流失','連日降雨，外部溼度偏高'].map(t=>
               `<button type="button" ${locked?'disabled':''} onclick="setReasonByArea('${dept.areaKey}',${d},'${currentSession}','${t}')"
@@ -3130,7 +3203,7 @@ function renderTodayView() {
           <div id="abn-status-${dept.key}" style="margin-top:8px;">
             ${(dept.resolved && dept.handling && dept.recovery)
               ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--green-light);border-radius:8px;padding:8px 12px;">
-                   <span style="font-size:12px;color:var(--green);font-weight:700;">✅ 異常處理已完成${dept.confirmedBy ? '（已由組長確認）' : '（待組長確認）'}</span>
+                   <span style="font-size:12px;color:var(--green);font-weight:700;">✅ 異常處理已完成${dept.confirmedBy ? '（已由組長確認）' : dept.strict ? '（待組長確認）' : ''}</span>
                    ${locked ? '' : `<button onclick="openAbnormalModal('${dept.areaKey}',${d},'${currentSession}','${dept.key}')"
                      style="padding:5px 12px;background:white;border:1.5px solid var(--gray-300);color:var(--gray-700);
                             border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;">
@@ -3139,10 +3212,10 @@ function renderTodayView() {
                  </div>`
               : locked
                 ? ''
-                : `<button onclick="openAbnormalModal('${dept.areaKey}',${d},'${currentSession}','${dept.key}')"
+                : `<button id="abn-btn-${dept.key}" onclick="openAbnormalModal('${dept.areaKey}',${d},'${currentSession}','${dept.key}')"
                    style="width:100%;padding:10px;background:var(--amber);color:white;border:none;
                           border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">
-                   📋 填寫異常處理紀錄
+                   📋 填寫異常處理紀錄${dept.strict ? '' : '（選填）'}
                  </button>`
             }
           </div>
@@ -3377,9 +3450,10 @@ function refreshTodayWarning() {
   const tempVal  = parseFloat(document.getElementById('tf-temp')?.value);
   const maxVal   = parseFloat(document.getElementById('tf-maxtemp')?.value);
   const humidVal = parseFloat(document.getElementById('tf-humid')?.value);
-  const needReason = (!isNaN(tempVal) && tempVal > 25)
-                  || (!isNaN(maxVal)  && maxVal  > 25)
-                  || (!isNaN(humidVal)&& humidVal >= 66);
+  const rtLim = curLim();
+  const needReason = (!isNaN(tempVal) && tempVal > rtLim.t)
+                  || (!isNaN(maxVal)  && maxVal  > rtLim.t)
+                  || (!isNaN(humidVal)&& humidVal > rtLim.h);
   const wrap = document.getElementById('tf-reason-wrap');
   if(wrap) wrap.style.display = needReason ? 'block' : 'none';
 }
@@ -3446,12 +3520,13 @@ function renderMonthView() {
     const rowBg = isToday ? 'background:#f0fdf4;' : '';
     const todayMark = isToday ? ' 📍' : '';
 
-    const amTW = am.temp !== '' && parseFloat(am.temp) > 25;
-    const amMW = am.maxTemp !== '' && parseFloat(am.maxTemp) > 25;
-    const amHW = am.humid !== '' && parseFloat(am.humid) >= 66;
-    const pmTW = pm.temp !== '' && parseFloat(pm.temp) > 25;
-    const pmMW = pm.maxTemp !== '' && parseFloat(pm.maxTemp) > 25;
-    const pmHW = pm.humid !== '' && parseFloat(pm.humid) >= 66;
+    const mvLim = curLim();
+    const amTW = overT(am.temp, mvLim);
+    const amMW = overT(am.maxTemp, mvLim);
+    const amHW = overH(am.humid, mvLim);
+    const pmTW = overT(pm.temp, mvLim);
+    const pmMW = overT(pm.maxTemp, mvLim);
+    const pmHW = overH(pm.humid, mvLim);
 
     // 隔夜未登記：今天以前、這個地點需要登記的日子卻沒有登記 → 整列紅底標示，方便檢核者提醒
     const mRange = deptRange(dept, currentMonth);
@@ -3471,11 +3546,11 @@ function renderMonthView() {
 
     const amReason = (amTW||amMW||amHW)
       ? (am.reason ? `<span style="color:var(--gray-700);font-size:12px">${escHtml(am.reason)}</span>`
-                   : `<span style="color:var(--red);font-size:12px">⚠ 未填寫</span>`)
+                   : strictAbn(am, mvLim) ? `<span style="color:var(--red);font-size:12px">⚠ 未填寫</span>` : `<span style="color:var(--gray-300)">—</span>`)
       : `<span style="color:var(--gray-300)">—</span>`;
     const pmReason = (pmTW||pmMW||pmHW)
       ? (pm.reason ? `<span style="color:var(--gray-700);font-size:12px">${escHtml(pm.reason)}</span>`
-                   : `<span style="color:var(--red);font-size:12px">⚠ 未填寫</span>`)
+                   : strictAbn(pm, mvLim) ? `<span style="color:var(--red);font-size:12px">⚠ 未填寫</span>` : `<span style="color:var(--gray-300)">—</span>`)
       : `<span style="color:var(--gray-300)">—</span>`;
 
     html += `
@@ -3547,12 +3622,12 @@ function renderMonthView() {
           <tr>
             <th>日期</th><th>時段</th>
             ${usesMinTemp(campus)
-              ? `<th>最高溫度(℃)<br><span style="color:var(--red);font-weight:800">≦25</span></th>
+              ? `<th>最高溫度(℃)<br><span style="color:var(--red);font-weight:800">≦${fmtLim(curLim().t)}</span></th>
                  <th>最低溫度(℃)</th>
-                 <th>現在溫度(℃)<br><span style="color:var(--red);font-weight:800">≦25</span></th>`
-              : `<th>溫度(℃)<br><span style="color:var(--red);font-weight:800">≦25</span></th>
-                 <th>最高溫(℃)<br><span style="color:var(--red);font-weight:800">≦25</span></th>`}
-            <th>溼度(%)<br><span style="color:var(--red);font-weight:800">≦65</span></th>
+                 <th>現在溫度(℃)<br><span style="color:var(--red);font-weight:800">≦${fmtLim(curLim().t)}</span></th>`
+              : `<th>溫度(℃)<br><span style="color:var(--red);font-weight:800">≦${fmtLim(curLim().t)}</span></th>
+                 <th>最高溫(℃)<br><span style="color:var(--red);font-weight:800">≦${fmtLim(curLim().t)}</span></th>`}
+            <th>溼度(%)<br><span style="color:var(--red);font-weight:800">≦${fmtLim(curLim().h)}</span></th>
             <th>登記人員</th>
             <th>⚠ 異常原因說明</th>
           </tr>
@@ -3639,9 +3714,16 @@ function refreshReasonWrap(deptKey) {
   const t = parseFloat(document.getElementById('tf-temp-'+deptKey)?.value);
   const m = parseFloat(document.getElementById('tf-maxtemp-'+deptKey)?.value);
   const h = parseFloat(document.getElementById('tf-humid-'+deptKey)?.value);
-  const need = (!isNaN(t)&&t>25)||(!isNaN(m)&&m>25)||(!isNaN(h)&&h>=66);
+  const rl = limitsFor(currentArea.split('_')[0] + '_' + deptKey, currentMonth);
+  const tO = (!isNaN(t)&&t>rl.t)||(!isNaN(m)&&m>rl.t), hO = (!isNaN(h)&&h>rl.h);
+  const tNeed = (tO && rl.tReq !== false) || (hO && !!rl.hReq);
+  const need = tO || hO;
   const wrap = document.getElementById('reason-wrap-'+deptKey);
   if(wrap) wrap.style.display = need ? 'block' : 'none';
+  const lb = document.getElementById('reason-label-'+deptKey);
+  if(lb) lb.textContent = '⚠ 異常原因' + (tNeed ? '（必填）' : '（選填）');
+  const ab = document.getElementById('abn-btn-' + deptKey);
+  if(ab) ab.textContent = tNeed ? '📋 填寫異常處理紀錄' : '📋 填寫異常處理紀錄（選填）';
 }
 
 function setReasonByArea(areaKey, day, session, text) {
@@ -3739,7 +3821,7 @@ function renderAbnormalModalBody() {
                       border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">
                組長確認
              </button>`
-          : `<span style="font-size:12px;color:var(--gray-400);">待組長確認</span>`
+          : `<span style="font-size:12px;color:var(--gray-400);">${strictAbn(e, limitsFor(areaKey, currentMonth)) ? '待組長確認' : '此異常設定為不必填，免組長確認'}</span>`
       }
     </div>
     <button onclick="saveAbnormalModal()"
@@ -3817,10 +3899,12 @@ function saveAbnormalModal() {
   // 先把已經填好的欄位存起來，缺的欄位再提醒補填（不會清空已填的內容）
   abnModalPersistAll();
   const missing = [];
-  if(!reason)   missing.push(['modal-abn-reason', '異常原因']);
-  if(!resolved) missing.push(['modal-abn-resolved', '是否解除']);
-  if(!recovery) missing.push(['modal-abn-recovery', '回復溫(溼)度']);
-  if(!handling) missing.push(['modal-abn-handling', '處理方式']);
+  const mCtxE = (() => { try { return (JSON.parse(LS.getItem('templog_' + abnormalModalCtx.areaKey + '_' + currentMonth) || '{}')[abnormalModalCtx.day] || {})[abnormalModalCtx.session] || {}; } catch(e) { return {}; } })();
+  const mStrict = strictAbn(mCtxE, limitsFor(abnormalModalCtx.areaKey, currentMonth)); // 不必填的異常：各欄都可以不填
+  if(!reason && mStrict) missing.push(['modal-abn-reason', '異常原因']);
+  if(!resolved && mStrict) missing.push(['modal-abn-resolved', '是否解除']);
+  if(!recovery && mStrict) missing.push(['modal-abn-recovery', '回復溫(溼)度']);
+  if(!handling && mStrict) missing.push(['modal-abn-handling', '處理方式']);
   ['modal-abn-reason','modal-abn-resolved','modal-abn-recovery','modal-abn-handling'].forEach(id => {
     const el = document.getElementById(id);
     if(el) abnClearMark(el);
@@ -3956,13 +4040,15 @@ function submitAllDeptsCore() {
       if(tempOrderError(tempVal, maxVal, minVal)) { hasError = true; showToast(dept.label + '：溫度順序有誤，應為 最高 ≧ 現在 ≧ 最低', 'error'); break; }
     } else if(!isNaN(tempVal)&&!isNaN(maxVal)&&maxVal<tempVal) { hasError = true; showToast(dept.label + '：最高溫不可小於溫度', 'error'); break; }
 
-    const tw = !isNaN(tempVal)&&tempVal>25;
-    const mw = !isNaN(maxVal)&&maxVal>25;
-    const hw = !isNaN(humVal)&&humVal>=66;
+    const sLim = limitsFor(areaKey, currentMonth);
+    const tw = !isNaN(tempVal)&&tempVal>sLim.t;
+    const mw = !isNaN(maxVal)&&maxVal>sLim.t;
+    const hw = !isNaN(humVal)&&humVal>sLim.h;
     if(tw||mw||hw) {
       const reason = document.getElementById('tf-reason-'+dept.key)?.value?.trim();
-      if(!reason) { hasError = true; showToast(dept.label + '：異常時請填寫原因說明', 'error'); break; }
-      if(!e.resolved || !e.handling || !e.recovery) {
+      const strictNow = ((tw||mw) && sLim.tReq !== false) || (hw && !!sLim.hReq);
+      if(!reason && strictNow) { hasError = true; showToast(dept.label + '：' + ((tw||mw) && sLim.tReq !== false ? '溫度' : '溼度') + '異常時請填寫原因說明', 'error'); break; }
+      if(strictNow && (!e.resolved || !e.handling || !e.recovery)) {
         hasError = true;
         showToast(dept.label + '：異常時請先完成「填寫異常處理紀錄」才能確認登記', 'error');
         break;
@@ -4096,9 +4182,10 @@ function updateWarnClass(el, threshold) {
 function updateRowWarning(day, session) {
   if(currentView === 'today') return;
   const e = getEntry(day, session);
-  const tempWarn = e.temp !== '' && parseFloat(e.temp) > 25;
-  const maxTempWarn = e.maxTemp !== '' && parseFloat(e.maxTemp) > 25;
-  const humWarn = e.humid !== '' && parseFloat(e.humid) >= 66;
+  const uLim = curLim();
+  const tempWarn = overT(e.temp, uLim);
+  const maxTempWarn = overT(e.maxTemp, uLim);
+  const humWarn = overH(e.humid, uLim);
   const needReason = tempWarn || maxTempWarn || humWarn;
   const reasonMissing = needReason && !e.reason;
   const cell = document.getElementById(`reason-cell-${day}-${session}`);
@@ -4148,9 +4235,10 @@ function submitSession() {
     showToast('最高溫度不可小於溫度，請修正後再確認', 'error'); return;
   }
 
-  const tempWarn = e.temp !== '' && tempVal > 25;
-  const maxTempWarn = e.maxTemp !== '' && maxVal > 25;
-  const humWarn = e.humid !== '' && parseFloat(e.humid) >= 66;
+  const ssLim = curLim();
+  const tempWarn = overT(e.temp, ssLim);
+  const maxTempWarn = overT(e.maxTemp, ssLim);
+  const humWarn = overH(e.humid, ssLim);
   if((tempWarn || maxTempWarn || humWarn) && !e.reason) {
     showToast('溫溼度異常！請先填寫原因說明再確認', 'error'); return;
   }
@@ -4221,11 +4309,12 @@ function renderStats() {
   const logs = deptList.map(dp => {
     try { return JSON.parse(LS.getItem('templog_' + campus + '_' + dp.key + '_' + currentMonth) || '{}'); } catch(e) { return {}; }
   });
-  logs.forEach(data => Object.keys(data).forEach(day => ['AM','PM'].forEach(s => {
+  logs.forEach((data, li) => Object.keys(data).forEach(day => ['AM','PM'].forEach(s => {
     const e = data[day] && data[day][s];
     if(!e) return;
-    if((e.temp && parseFloat(e.temp) > 25) || (e.maxTemp && parseFloat(e.maxTemp) > 25)) tempWarn++;
-    if(e.humid && parseFloat(e.humid) >= 66) humWarn++;
+    const sl = limitsFor(campus + '_' + deptList[li].key, currentMonth);
+    if(overT(e.temp, sl) || overT(e.maxTemp, sl)) tempWarn++;
+    if(overH(e.humid, sl)) humWarn++;
   })));
   // 完成登記天數：這一天每個需要登記的地點，上午、下午都已確認登記
   const daysInM = daysInMonth(currentMonth);
@@ -4255,8 +4344,8 @@ function renderStats() {
 
   // Alert
   const alerts = [];
-  if(tempWarn > 0) alerts.push('本月有 '+tempWarn+' 次溫度異常（>25℃）');
-  if(humWarn > 0) alerts.push('本月有 '+humWarn+' 次溼度異常（≥66%）');
+  if(tempWarn > 0) alerts.push('本月有 '+tempWarn+' 次溫度異常（超過標準）');
+  if(humWarn > 0) alerts.push('本月有 '+humWarn+' 次溼度異常（超過標準）');
   const banner = document.getElementById('alertBanner');
   if(alerts.length && currentView === 'month') {
     document.getElementById('alertMsg').textContent = alerts.join('；');
@@ -4283,9 +4372,10 @@ function renderAbnormal() {
       ['AM','PM'].forEach(s => {
         const e = data[day][s];
         if(!e) return;
-        const tempWarn = e.temp && parseFloat(e.temp) > 25;
-        const maxTempWarn = e.maxTemp && parseFloat(e.maxTemp) > 25;
-        const humWarn = e.humid && parseFloat(e.humid) >= 66;
+        const aLim = limitsFor(areaKey, currentMonth);
+        const tempWarn = overT(e.temp, aLim);
+        const maxTempWarn = overT(e.maxTemp, aLim);
+        const humWarn = overH(e.humid, aLim);
         if(tempWarn || maxTempWarn || humWarn) {
           const parts = [];
           if(tempWarn) parts.push('溫度 '+e.temp+'℃');
@@ -4294,7 +4384,7 @@ function renderAbnormal() {
           rows.push({
             day, sessionKey: s, session: s==='AM'?'上午':'下午',
             deptLabel: deptName(dept), areaKey,
-            abnormal: parts.join('、'), reason: escHtml(e.reason||''),
+            abnormal: parts.join('、'), reason: escHtml(e.reason||''), reasonReq: strictAbn(e, aLim), strict: strictAbn(e, aLim),
             signed: e.signedBy||'—',
             resolved: e.resolved||'', handling: escHtml(e.handling||''), recovery: escHtml(e.recovery||''),
             confirmedBy: e.confirmedBy||null,
@@ -4320,41 +4410,42 @@ function renderAbnormal() {
     const handling = r.handling || '';
     const recovery = r.recovery || '';
     const confirmedBy = r.confirmedBy || '';
+    const ok = v => !!v || !r.strict; // 不必填的異常：空白也不標紅
     const resolvedColor = resolved === 'Y' ? 'var(--green)' : resolved === 'N' ? 'var(--red)' : 'var(--gray-400)';
 
     return `<tr>
       <td style="font-weight:700">${currentMonth.slice(5)}/${String(r.day).padStart(2,'0')}</td>
       <td>${r.session}</td>
       <td style="color:var(--red);font-weight:700">${r.abnormal}</td>
-      <td style="color:${r.reason?'var(--gray-700)':'var(--red)'}">${r.reason||'⚠ 尚未填寫'}</td>
+      <td style="color:${r.reason||!r.reasonReq?'var(--gray-700)':'var(--red)'}">${r.reason||(r.reasonReq?'⚠ 尚未填寫':'—')}</td>
       <td>${r.signed}</td>
       <td>
         <select ${r.locked?'disabled':''} onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','resolved',this.value)"
-          style="padding:5px 8px;border:1.5px solid ${resolved?'var(--gray-200)':'var(--red)'};border-radius:6px;
+          style="padding:5px 8px;border:1.5px solid ${ok(resolved)?'var(--gray-200)':'var(--red)'};border-radius:6px;
                  font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;
-                 color:${resolvedColor};background:${resolved?'white':'#fff5f5'};">
-          <option value="" ${resolved===''?'selected':''}>— 必填 —</option>
+                 color:${resolvedColor};background:${ok(resolved)?'white':'#fff5f5'};">
+          <option value="" ${resolved===''?'selected':''}>— ${r.strict?'必填':'選填'} —</option>
           <option value="Y" ${resolved==='Y'?'selected':''} style="color:var(--green)">Y（是）</option>
           <option value="N" ${resolved==='N'?'selected':''} style="color:var(--red)">N（否）</option>
         </select>
       </td>
       <td>
         <input type="text" ${r.locked?'disabled':''} value="${handling}"
-          placeholder="必填"
+          placeholder="${r.strict?'必填':'選填'}"
           onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','handling',this.value)"
           style="width:130px;padding:5px 8px;
-                 border:1.5px solid ${handling?'var(--gray-200)':'var(--red)'};
+                 border:1.5px solid ${ok(handling)?'var(--gray-200)':'var(--red)'};
                  border-radius:6px;font-size:13px;font-family:inherit;text-align:center;
-                 background:${handling?'white':'#fff5f5'};">
+                 background:${ok(handling)?'white':'#fff5f5'};">
       </td>
       <td>
         <input type="text" ${r.locked?'disabled':''} value="${recovery}"
-          placeholder="必填"
+          placeholder="${r.strict?'必填':'選填'}"
           onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','recovery',this.value)"
           style="width:110px;padding:5px 8px;
-                 border:1.5px solid ${recovery?'var(--gray-200)':'var(--red)'};
+                 border:1.5px solid ${ok(recovery)?'var(--gray-200)':'var(--red)'};
                  border-radius:6px;font-size:13px;font-family:inherit;text-align:center;
-                 background:${recovery?'white':'#fff5f5'};">
+                 background:${ok(recovery)?'white':'#fff5f5'};">
       </td>
       <td style="text-align:center;">
         ${confirmedBy
@@ -4362,14 +4453,14 @@ function renderAbnormal() {
                <span class="signed-badge">✅ ${confirmedBy.name}</span>
                <span style="font-size:11px;color:var(--gray-500)">${confirmedBy.time||''}</span>
              </div>`
-          : isSupervisor(currentUser?.id)
+          : (isSupervisor(currentUser?.id) && r.strict)
             ? `<button onclick="confirmAbnormal('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}')"
                  style="padding:5px 12px;background:var(--teal);color:white;border:none;
                         border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;
                         font-family:inherit;white-space:nowrap;">
                  確認
                </button>`
-            : `<span style="font-size:11px;color:var(--gray-400);">待組長確認</span>`
+            : `<span style="font-size:11px;color:var(--gray-400);">${r.strict ? '待組長確認' : '免確認'}</span>`
         }
       </td>
     </tr>`;
@@ -4381,7 +4472,8 @@ function renderAbnormal() {
       const handling = r.handling || '';
       const recovery = r.recovery || '';
       const confirmedBy = r.confirmedBy || '';
-      const resolvedColor = resolved === 'Y' ? 'var(--green)' : resolved === 'N' ? 'var(--red)' : 'var(--gray-400)';
+      const ok = v => !!v || !r.strict; // 不必填的異常：空白也不標紅
+    const resolvedColor = resolved === 'Y' ? 'var(--green)' : resolved === 'N' ? 'var(--red)' : 'var(--gray-400)';
       const dateLabel = `${currentMonth.slice(5)}/${String(r.day).padStart(2,'0')} ${r.session}`;
 
       return `<div class="abn-card">
@@ -4389,40 +4481,40 @@ function renderAbnormal() {
           <span class="abn-card-date">📅 ${dateLabel}　<span style="font-weight:600;color:var(--gray-500);font-size:12px;">${r.deptLabel||''}</span></span>
           <span class="abn-card-val">⚠ ${r.abnormal}</span>
         </div>
-        <div class="abn-card-reason">原因說明：${r.reason ? r.reason : '<span style="color:var(--red)">⚠ 尚未填寫</span>'}</div>
+        <div class="abn-card-reason">原因說明：${r.reason ? r.reason : r.reasonReq ? '<span style="color:var(--red)">⚠ 尚未填寫</span>' : '—'}</div>
         <div class="abn-card-signed">登記人員：${r.signed}</div>
         <div class="abn-card-row">
           <label>是否解除</label>
           <select ${r.locked?'disabled':''} onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','resolved',this.value)"
-            style="border:1.5px solid ${resolved?'var(--gray-200)':'var(--red)'};font-weight:700;color:${resolvedColor};background:${resolved?'white':'#fff5f5'};">
-            <option value="" ${resolved===''?'selected':''}>— 必填 —</option>
+            style="border:1.5px solid ${ok(resolved)?'var(--gray-200)':'var(--red)'};font-weight:700;color:${resolvedColor};background:${ok(resolved)?'white':'#fff5f5'};">
+            <option value="" ${resolved===''?'selected':''}>— ${r.strict?'必填':'選填'} —</option>
             <option value="Y" ${resolved==='Y'?'selected':''}>Y（是）</option>
             <option value="N" ${resolved==='N'?'selected':''}>N（否）</option>
           </select>
         </div>
         <div class="abn-card-row">
           <label>處理方式</label>
-          <input type="text" ${r.locked?'disabled':''} value="${handling}" placeholder="必填"
+          <input type="text" ${r.locked?'disabled':''} value="${handling}" placeholder="${r.strict?'必填':'選填'}"
             onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','handling',this.value)"
-            style="border:1.5px solid ${handling?'var(--gray-200)':'var(--red)'};background:${handling?'white':'#fff5f5'};">
+            style="border:1.5px solid ${ok(handling)?'var(--gray-200)':'var(--red)'};background:${ok(handling)?'white':'#fff5f5'};">
         </div>
         <div class="abn-card-row">
           <label>回復溫(溼)度</label>
-          <input type="text" ${r.locked?'disabled':''} value="${recovery}" placeholder="必填"
+          <input type="text" ${r.locked?'disabled':''} value="${recovery}" placeholder="${r.strict?'必填':'選填'}"
             onchange="setAbnormalField('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}','recovery',this.value)"
-            style="border:1.5px solid ${recovery?'var(--gray-200)':'var(--red)'};background:${recovery?'white':'#fff5f5'};">
+            style="border:1.5px solid ${ok(recovery)?'var(--gray-200)':'var(--red)'};background:${ok(recovery)?'white':'#fff5f5'};">
         </div>
         <div style="text-align:center;margin-top:6px;">
           ${confirmedBy
             ? `<span class="signed-badge">✅ ${confirmedBy.name}　${confirmedBy.time||''}</span>`
-            : isSupervisor(currentUser?.id)
+            : (isSupervisor(currentUser?.id) && r.strict)
               ? `<button onclick="confirmAbnormal('${r.areaKey||currentArea}',${r.day},'${r.sessionKey}')"
                    style="padding:8px 20px;background:var(--teal);color:white;border:none;
                           border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;
                           font-family:inherit;">
                    確認
                  </button>`
-              : `<span style="font-size:12px;color:var(--gray-400);">待組長確認</span>`
+              : `<span style="font-size:12px;color:var(--gray-400);">${r.strict ? '待組長確認' : '免確認'}</span>`
           }
         </div>
       </div>`;
@@ -4474,10 +4566,11 @@ function confirmAbnormal(areaKey, day, session) {
   }
   const e = logData[currentMonth]?.[day]?.[session] || {};
   const missing = [];
-  if(!e.reason) missing.push('原因說明');
-  if(!e.resolved) missing.push('是否解除');
-  if(!e.handling) missing.push('處理方式');
-  if(!e.recovery) missing.push('回復溫(溼)度');
+  const cStrict = strictAbn(e, curLim());
+  if(!e.reason && cStrict) missing.push('原因說明');
+  if(!e.resolved && cStrict) missing.push('是否解除');
+  if(!e.handling && cStrict) missing.push('處理方式');
+  if(!e.recovery && cStrict) missing.push('回復溫(溼)度');
   if(missing.length > 0) {
     currentArea = savedArea;
     loadData(currentMonth);
@@ -4502,9 +4595,10 @@ function sendAbnormalMail(day, session) {
 
   // 整理異常數值
   const abnParts = [];
-  if(e.temp && parseFloat(e.temp) > 25) abnParts.push('溫度 ' + e.temp + '℃');
-  if(e.maxTemp && parseFloat(e.maxTemp) > 25) abnParts.push('最高溫 ' + e.maxTemp + '℃');
-  if(e.humid && parseFloat(e.humid) >= 66) abnParts.push('溼度 ' + e.humid + '%');
+  const mLim = curLim();
+  if(overT(e.temp, mLim)) abnParts.push('溫度 ' + e.temp + '℃');
+  if(overT(e.maxTemp, mLim)) abnParts.push('最高溫 ' + e.maxTemp + '℃');
+  if(overH(e.humid, mLim)) abnParts.push('溼度 ' + e.humid + '%');
 
   const to = [
     'Y06100@ms1.ylh.gov.tw',
@@ -4572,14 +4666,15 @@ function buildPDFSection(deptLabel) {
   for(let d=1; d<=days; d++) {
     const am = getEntry(d, 'AM');
     const pm = getEntry(d, 'PM');
-    const amTW = am.temp && parseFloat(am.temp) > 25;
-    const amMW = am.maxTemp && parseFloat(am.maxTemp) > 25;
-    const amHW = am.humid && parseFloat(am.humid) >= 66;
-    const pmTW = pm.temp && parseFloat(pm.temp) > 25;
-    const pmMW = pm.maxTemp && parseFloat(pm.maxTemp) > 25;
-    const pmHW = pm.humid && parseFloat(pm.humid) >= 66;
-    const amReason = (amTW||amMW||amHW) ? (escHtml(am.reason) || '⚠ 未填寫') : '—';
-    const pmReason = (pmTW||pmMW||pmHW) ? (escHtml(pm.reason) || '⚠ 未填寫') : '—';
+    const pLim = curLim();
+    const amTW = overT(am.temp, pLim);
+    const amMW = overT(am.maxTemp, pLim);
+    const amHW = overH(am.humid, pLim);
+    const pmTW = overT(pm.temp, pLim);
+    const pmMW = overT(pm.maxTemp, pLim);
+    const pmHW = overH(pm.humid, pLim);
+    const amReason = (amTW||amMW||amHW) ? (escHtml(am.reason) || reasonMissingText(am, pLim)) : '—';
+    const pmReason = (pmTW||pmMW||pmHW) ? (escHtml(pm.reason) || reasonMissingText(pm, pLim)) : '—';
 
     logRows += `
       <tr>
@@ -4607,9 +4702,9 @@ function buildPDFSection(deptLabel) {
     ['AM','PM'].forEach(s => {
       const e = getEntry(d, s);
       if(!e) return;
-      const tw = e.temp && parseFloat(e.temp) > 25;
-      const mw = e.maxTemp && parseFloat(e.maxTemp) > 25;
-      const hw = e.humid && parseFloat(e.humid) >= 66;
+      const tw = overT(e.temp, curLim());
+      const mw = overT(e.maxTemp, curLim());
+      const hw = overH(e.humid, curLim());
       if(tw || mw || hw) {
         const parts = [];
         if(tw) parts.push('溫度 '+e.temp+'℃');
@@ -4622,7 +4717,7 @@ function buildPDFSection(deptLabel) {
           <td>${currentMonth}-${String(d).padStart(2,'0')}</td>
           <td>${s==='AM'?'上午':'下午'}</td>
           <td style="color:#c0392b;font-weight:bold">${parts.join('、')}</td>
-          <td style="text-align:left">${escHtml(e.reason)||'⚠ 未填寫'}</td>
+          <td style="text-align:left">${escHtml(e.reason)||reasonMissingText(e, curLim())}</td>
           <td>${e.signedBy||'—'}</td>
           <td>${e.resolved==='Y'?'Y（是）':e.resolved==='N'?'N（否）':'—'}</td>
           <td style="text-align:left">${escHtml(e.handling)||'—'}</td>
@@ -4638,7 +4733,7 @@ function buildPDFSection(deptLabel) {
     <div class="print-title">國立臺灣大學醫學院附設醫院雲林分院－藥劑部</div>
     <div class="print-subtitle">${currentMonth}　${getPDFAreaLabel()}　溫溼度登記表</div>
     <div class="print-note">
-      標準：溫度 ≦25℃、溼度 ≦65%。超標數值以紅字標示。
+      標準：溫度 ≦${fmtLim(curLim().t)}℃、溼度 ≦${fmtLim(curLim().h)}%。超標數值以紅字標示。
     </div>
 
     <table class="print-table">
@@ -4653,7 +4748,7 @@ function buildPDFSection(deptLabel) {
           <th>異常原因說明</th>
         </tr>
         <tr>
-          <th>≦25</th><th>≦25</th><th>≦65</th><th></th><th></th>
+          <th>≦${fmtLim(curLim().t)}</th><th>≦${fmtLim(curLim().t)}</th><th>≦${fmtLim(curLim().h)}</th><th></th><th></th>
         </tr>
       </thead>
       <tbody>${logRows}</tbody>
@@ -4708,9 +4803,9 @@ function buildPDFSection(deptLabel) {
     ['AM','PM'].forEach(s => {
       const e = getEntry(d, s);
       if(!e) return;
-      const tw = e.temp && parseFloat(e.temp)>25;
-      const mw = e.maxTemp && parseFloat(e.maxTemp)>25;
-      const hw = e.humid && parseFloat(e.humid)>=66;
+      const tw = overT(e.temp, curLim());
+      const mw = overT(e.maxTemp, curLim());
+      const hw = overH(e.humid, curLim());
       if(!tw && !mw && !hw) return;
       const parts=[];
       if(tw) parts.push('溫度 '+e.temp+'℃');
@@ -4718,14 +4813,14 @@ function buildPDFSection(deptLabel) {
       if(hw) parts.push('溼度 '+e.humid+'%');
       const cfmDate = e.confirmedBy ? `${currentMonth.slice(5)}/${String(d).padStart(2,'0')}` : '';
       const cfm = e.confirmedBy ? `${e.confirmedBy.name}<br>${cfmDate}` : '—';
-      const amTW2 = e.temp && parseFloat(e.temp)>25;
-      const amMW2 = e.maxTemp && parseFloat(e.maxTemp)>25;
-      const amHW2 = e.humid && parseFloat(e.humid)>=66;
+      const amTW2 = overT(e.temp, curLim());
+      const amMW2 = overT(e.maxTemp, curLim());
+      const amHW2 = overH(e.humid, curLim());
       abnormalRows2.push(`<tr>
         <td align="center" style="text-align:center;">${String(d).padStart(2,'0')}</td>
         <td align="center" style="text-align:center;">${s==='AM'?'上午':'下午'}</td>
         <td align="center" style="text-align:center;color:#c0392b;font-weight:bold">${parts.join('、')}</td>
-        <td align="left" style="text-align:left;">${escHtml(e.reason)||'⚠ 未填寫'}</td>
+        <td align="left" style="text-align:left;">${escHtml(e.reason)||reasonMissingText(e, curLim())}</td>
         <td align="center" style="text-align:center;">${e.signedBy||'—'}</td>
         <td align="center" style="text-align:center;">${e.resolved==='Y'?'Y（是）':e.resolved==='N'?'N（否）':'—'}</td>
         <td align="left" style="text-align:left;">${escHtml(e.handling)||'—'}</td>
@@ -4740,8 +4835,8 @@ function buildPDFSection(deptLabel) {
   for(let d=1; d<=days; d++) {
     const am = getEntry(d, 'AM');
     const pm = getEntry(d, 'PM');
-    const amTW=am.temp&&parseFloat(am.temp)>25, amMW=am.maxTemp&&parseFloat(am.maxTemp)>25, amHW=am.humid&&parseFloat(am.humid)>=66;
-    const pmTW=pm.temp&&parseFloat(pm.temp)>25, pmMW=pm.maxTemp&&parseFloat(pm.maxTemp)>25, pmHW=pm.humid&&parseFloat(pm.humid)>=66;
+    const amTW=overT(am.temp, curLim()), amMW=overT(am.maxTemp, curLim()), amHW=overH(am.humid, curLim());
+    const pmTW=overT(pm.temp, curLim()), pmMW=overT(pm.maxTemp, curLim()), pmHW=overH(pm.humid, curLim());
     const cv=(v,w)=>v?`<span style="${w?'color:#c0392b;font-weight:bold':''}">${v}</span>`:'<span style="color:#bbb">—</span>';
     const tdc = inner => `<td align="center" valign="middle" style="text-align:center;vertical-align:middle;padding:1px 2px;">${inner}</td>`;
     const tempCells = (e, tw, mw) => pdfHasMin
@@ -4955,9 +5050,9 @@ function syncModalSession() {
 function renderModalBody() {
   const d = currentDay;
   const e = getEntry(d, currentSession);
-  const tempWarn = e.temp!==''&&parseFloat(e.temp)>25;
-  const maxWarn  = e.maxTemp!==''&&parseFloat(e.maxTemp)>25;
-  const humWarn  = e.humid!==''&&parseFloat(e.humid)>=66;
+  const tempWarn = overT(e.temp, curLim());
+  const maxWarn  = overT(e.maxTemp, curLim());
+  const humWarn  = overH(e.humid, curLim());
   const needReason = tempWarn||maxWarn||humWarn;
   const now = new Date();
   const nowYM = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
@@ -4966,27 +5061,27 @@ function renderModalBody() {
     ${isMakeup?`<div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:10px 14px;font-size:13px;color:#1e40af;font-weight:600;margin-bottom:14px">📝 補登：${currentMonth}-${String(d).padStart(2,'0')}</div>`:''}
     <div class="today-fields">
       <div class="field-group">
-        <label>溫度 (℃) <span>≦25</span></label>
+        <label>溫度 (℃) <span>≦${fmtLim(curLim().t)}</span></label>
         <input type="tel" id="m-temp" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" placeholder="—" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${e.temp}"
           class="${tempWarn?'warn':''}"
-          oninput="filterDecimalInput(this);updateWarnClass(this,25);refreshModalWarning()"
+          oninput="filterDecimalInput(this);updateWarnClass(this,${curLim().t});refreshModalWarning()"
           onblur="fmtTempInput(this);setEntry(${d},'${currentSession}','temp',this.value)"
           onchange="setEntry(${d},'${currentSession}','temp',this.value)">
       </div>
       <div class="field-group">
-        <label>最高溫度 (℃) <span>≦25</span></label>
+        <label>最高溫度 (℃) <span>≦${fmtLim(curLim().t)}</span></label>
         <input type="tel" id="m-maxtemp" inputmode="decimal" pattern="[0-9]*[.]?[0-9]*" placeholder="—" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${e.maxTemp}"
           class="${maxWarn?'warn':''}"
-          oninput="filterDecimalInput(this);updateWarnClass(this,25);refreshModalWarning()"
+          oninput="filterDecimalInput(this);updateWarnClass(this,${curLim().t});refreshModalWarning()"
           onblur="fmtTempInput(this);setEntry(${d},'${currentSession}','maxTemp',this.value)"
           onchange="setEntry(${d},'${currentSession}','maxTemp',this.value)">
       </div>
       <div id="m-maxwarn" style="display:none;grid-column:1/-1;background:#fef2f2;border:1.5px solid #fecaca;border-radius:8px;padding:8px 14px;font-size:13px;color:var(--red);font-weight:600">⛔ 最高溫度不可小於溫度</div>
       <div class="field-group">
-        <label>溼度 (%) <span>≦65</span></label>
+        <label>溼度 (%) <span>≦${fmtLim(curLim().h)}</span></label>
         <input type="tel" id="m-humid" inputmode="numeric" pattern="[0-9]*" placeholder="—" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${e.humid}"
           class="${humWarn?'warn':''}"
-          oninput="filterIntInput(this);updateWarnClass(this,65);refreshModalWarning()"
+          oninput="filterIntInput(this);updateWarnClass(this,${curLim().h});refreshModalWarning()"
           onblur="fmtIntInput(this);setEntry(${d},'${currentSession}','humid',this.value)"
           onchange="setEntry(${d},'${currentSession}','humid',this.value)">
       </div>
@@ -5005,7 +5100,7 @@ function refreshModalWarning() {
   const t = parseFloat(document.getElementById('m-temp')?.value);
   const m = parseFloat(document.getElementById('m-maxtemp')?.value);
   const h = parseFloat(document.getElementById('m-humid')?.value);
-  const need = (!isNaN(t)&&t>25)||(!isNaN(m)&&m>25)||(!isNaN(h)&&h>=66);
+  const need = (!isNaN(t)&&t>curLim().t)||(!isNaN(m)&&m>curLim().t)||(!isNaN(h)&&h>curLim().h);
   const wrap = document.getElementById('m-reason-wrap');
   if(wrap) wrap.style.display = need?'block':'none';
   const mw = document.getElementById('m-maxwarn');
@@ -5018,7 +5113,7 @@ function submitModalSession() {
   const e = getEntry(targetDay, currentSession);
   const tVal=parseFloat(e.temp), mVal=parseFloat(e.maxTemp), hVal=parseFloat(e.humid);
   if(!isNaN(tVal)&&!isNaN(mVal)&&mVal<tVal){ showToast('最高溫度不可小於溫度','error'); return; }
-  const tw=e.temp!==''&&tVal>25, mw2=e.maxTemp!==''&&mVal>25, hw=e.humid!==''&&hVal>=66;
+  const tw=overT(e.temp, curLim()), mw2=overT(e.maxTemp, curLim()), hw=overH(e.humid, curLim());
   if((tw||mw2||hw)&&!e.reason){ showToast('請先填寫異常原因','error'); return; }
   if(!e.temp&&!e.humid){ showToast('請先填入溫溼度','warn'); return; }
   const timeStr=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
@@ -5147,6 +5242,7 @@ function renderAdminPage() {
   renderAdminShifts();
   renderAdminDepts();
   const hb = document.getElementById('admHolidays'); if(hb) hb.innerHTML = renderAdminHolidays();
+  renderAdminLimits();
   renderAdminSince();
   renderAdminChips();
   renderAdminStaffTable();
@@ -5225,9 +5321,8 @@ function renderAdminStaffTable() {
   const body = document.getElementById('admStaffBody');
   if(!body) return;
   const q = (document.getElementById('admSearch').value || '').trim().toUpperCase();
-  const fc = document.getElementById('admFilterCampus').value;
+  const fc = '';
   const rows = STAFF.slice()
-    .filter(s => !fc || s.campus === fc)
     .filter(s => !q || s.id.toUpperCase().includes(q) || (s.name || '').toUpperCase().includes(q))
     .sort((a, b) => a.id.localeCompare(b.id));
   const counts = { douliu:0, huwei:0, store:0 };
@@ -5235,20 +5330,32 @@ function renderAdminStaffTable() {
   document.getElementById('admStaffCount').textContent =
     `目前員工名單：${STAFF.length} 人（斗六 ${counts.douliu}、虎尾 ${counts.huwei}、藥庫 ${counts.store}）`
     + ((q || fc) ? `，符合條件 ${rows.length} 人` : '');
-  if(!rows.length) { body.innerHTML = `<tr><td colspan="4" class="adm-empty">找不到符合的員工</td></tr>`; return; }
-  body.innerHTML = rows.map(s => {
+  // 依院區分成三張卡片（各自捲動），顏色與其他區塊一致
+  // 搜尋時分頁上顯示符合人數；有符合的人不在目前分頁、目前分頁卻沒有時，自動切到有結果的分頁
+  const inCamp = c => rows.filter(s => s.campus === c).length;
+  if(q && !inCamp(ADM_TAB.staff)) { const hit = DEPT_CAMPUSES.find(c => inCamp(c)); if(hit) ADM_TAB.staff = hit; }
+  document.getElementById('admStaffTabs').innerHTML = admCampusTabs('staff', inCamp, '人');
+  const campList = [ADM_TAB.staff];
+  const others = rows.filter(s => !['douliu','huwei','store'].includes(s.campus));
+  const rowHtml = s => {
     const tags = adminRoleTags(s.id).concat(isAdmin(s.id) ? ['管理員'] : [])
       .map(t => `<span class="adm-tag">${t}</span>`).join('');
-    return `<tr>
-      <td class="cid">${s.id}</td>
-      <td>${escHtml(s.name)}${tags}</td>
-      <td><span class="adm-badge ${s.campus}">${CAMPUS_LABEL_FULL[s.campus] || s.campus}</span></td>
-      <td><div class="adm-ops">
+    return `<div class="staff-row">
+      <div class="staff-who"><span class="cid">${s.id}</span> ${escHtml(s.name)}${tags}</div>
+      <div class="staff-ops">
         <select class="adm-select" aria-label="變更 ${escHtml(s.name)} 的院區" onchange="adminChangeCampus('${s.id}', this.value, this)">${adminCampusOptions(s.campus)}</select>
-        <button class="adm-btn danger" onclick="adminDeleteStaff('${s.id}')">刪除</button>
-      </div></td>
-    </tr>`;
-  }).join('');
+        <button class="adm-btn danger small" onclick="adminDeleteStaff('${s.id}')">刪除</button>
+      </div>
+    </div>`;
+  };
+  body.innerHTML = campList.map(c => {
+    const list = rows.filter(s => s.campus === c);
+    return `<div class="camp-card camp-${c}" style="padding:4px 12px 8px">
+      <div class="staff-list adm-tab-grid">${list.length ? list.map(rowHtml).join('') : '<div class="adm-empty" style="padding:14px 0">沒有符合的員工</div>'}</div>
+    </div>`;
+  }).join('') + (others.length ? `<div class="camp-card" style="--cc:var(--gray-500);padding:10px 12px;min-width:0">
+      <div class="camp-title" style="font-size:14px;margin-bottom:6px">其他（未設定院區）</div>
+      <div class="staff-list">${others.map(rowHtml).join('')}</div></div>` : '');
 }
 
 let adminPendingNames = {};
@@ -5343,7 +5450,11 @@ function renderAdminDepts() {
   if(!deptDraft) deptDraftReset(addMonths(thisYm, 1), 'douliu');
   const c = deptDraft.campus;
   document.getElementById('admDeptTabs').innerHTML = DEPT_CAMPUSES.map(k =>
-    `<button class="adm-tab ${k===c?'active':''}" onclick="adminDeptTab('${k}')">${CAMPUS_LABEL_FULL[k]}（${deptDraft.lists[k].length} 處）</button>`).join('');
+    `<button class="adm-tab camp-${k} ${k===c?'active':''}" onclick="adminDeptTab('${k}')">${CAMPUS_LABEL_FULL[k]}（${deptDraft.lists[k].length} 處）</button>`).join('');
+  const panel = document.getElementById('admDeptPanel');
+  if(panel) panel.className = 'camp-panel camp-' + c;
+  const pt = document.getElementById('admDeptPanelTitle');
+  if(pt) pt.textContent = '正在編輯：' + CAMPUS_LABEL_FULL[c];
   const list = deptDraft.lists[c];
   const mainKey = mainDeptKey(c);
   const fl = deptDraft.floors[c] || [];
@@ -5551,18 +5662,106 @@ function adminDeptSave() {
 }
 
 // ── 開始登記日期 ──
+// ── 院區分頁（溫溼度標準、開始登記日期、員工名單共用；樣式同「登記地點設定」） ──
+const ADM_TAB = { limits: 'douliu', since: 'douliu', staff: 'douliu' };
+function admCampusTabs(section, countFn, unit) {
+  return `<div class="adm-tabs" style="margin-bottom:10px">${DEPT_CAMPUSES.map(k =>
+    `<button class="adm-tab camp-${k} ${k === ADM_TAB[section] ? 'active' : ''}" onclick="adminSetTab('${section}','${k}')">${CAMPUS_LABEL_FULL[k]}（${countFn(k)} ${unit}）</button>`).join('')}</div>`;
+}
+function adminSetTab(section, k) {
+  ADM_TAB[section] = k;
+  if(section === 'limits') renderAdminLimits();
+  else if(section === 'since') renderAdminSince();
+  else if(section === 'staff') renderAdminStaffTable();
+}
+
+// ── 溫溼度標準 ──
+function renderAdminLimits() {
+  const box = document.getElementById('admLimitRows');
+  if(!box) return;
+  const ym = currentMonthKey(), today = todayYMD();
+  const effOpts = [0, 1, 2, 3].map(i => addMonths(ym, i));
+  const reqSel = (id, on, label) => `<label style="font-size:12px;display:flex;align-items:center;gap:4px">${label}
+    <select class="adm-input" id="${id}" style="width:auto;padding:6px 8px" aria-label="${label}">
+      <option value="1" ${on ? 'selected' : ''}>必填</option><option value="0" ${on ? '' : 'selected'}>不必填</option>
+    </select></label>`;
+  const activeList = c => (CAMPUS_DEPTS[c] || []).filter(d => !d.until || d.until > today);
+  box.innerHTML = admCampusTabs('limits', c => activeList(c).length, '處') + [ADM_TAB.limits].map(c => {
+    const list = activeList(c);
+    const rows = list.map(d => {
+      const area = c + '_' + d.key, id = c + '_' + d.key;
+      const cur = limitsFor(area, ym);
+      const future = (Array.isArray(d.limits) ? d.limits : []).filter(l => l.from > ym).sort((a, b) => a.from < b.from ? -1 : 1);
+      const reqTxt = l => `${l.tReq !== false ? '溫度必填' : '溫度不必填'}、${l.hReq ? '溼度必填' : '溼度不必填'}`;
+      const futureTxt = future.map(l => { const L = limitsFor(area, l.from); return `${l.from} 起 ≦${fmtLim(L.t)}℃／≦${fmtLim(L.h)}%（${reqTxt(L)}）`; }).join('；');
+      return `<div style="padding:8px 0;border-top:1px solid var(--gray-100)">
+        <div style="font-size:13px;font-weight:700;color:var(--gray-800)">${escHtml(deptName(d))}</div>
+        <div style="font-size:11px;color:var(--gray-500);margin:2px 0 6px">目前：溫度 ≦${fmtLim(cur.t)}℃、溼度 ≦${fmtLim(cur.h)}%；超標原因：${reqTxt(cur)}${futureTxt ? `<br><span style="color:var(--amber)">預定：${escHtml(futureTxt)}</span>` : ''}</div>
+        <div class="lim-grid">
+          <span>溫度 ≦</span><input type="number" class="adm-input" id="admLimT_${id}" value="${fmtLim(cur.t)}" step="0.5" min="0" max="50" aria-label="${escHtml(deptName(d))} 溫度上限"><span>℃</span>
+          ${reqSel('admLimTR_' + id, cur.tReq !== false, '原因')}
+          <span>溼度 ≦</span><input type="number" class="adm-input" id="admLimH_${id}" value="${fmtLim(cur.h)}" step="1" min="0" max="100" aria-label="${escHtml(deptName(d))} 溼度上限"><span>%</span>
+          ${reqSel('admLimHR_' + id, !!cur.hReq, '原因')}
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <select class="adm-input" id="admLimF_${id}" style="flex:1 1 auto;min-width:0;padding:6px 8px" aria-label="生效月份">
+            ${effOpts.map((m, i) => `<option value="${m}">${i === 0 ? '本月' : m}起生效</option>`).join('')}
+          </select>
+          <button class="adm-btn small" style="flex:0 0 auto" onclick="adminSaveLimit('${c}','${d.key}')">儲存</button>
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="camp-card camp-${c} adm-tab-grid" style="padding:4px 12px 10px">
+      ${rows || '<div class="adm-desc" style="margin:8px 0 0">尚無登記地點</div>'}
+    </div>`;
+  }).join('');
+}
+function adminSaveLimit(c, key) {
+  const dept = (CAMPUS_DEPTS[c] || []).find(d => d.key === key);
+  if(!dept) return;
+  const id = c + '_' + key;
+  const t = parseFloat(document.getElementById('admLimT_' + id).value);
+  const h = parseFloat(document.getElementById('admLimH_' + id).value);
+  const from = document.getElementById('admLimF_' + id).value;
+  const tReq = document.getElementById('admLimTR_' + id).value === '1';
+  const hReq = document.getElementById('admLimHR_' + id).value === '1';
+  if(isNaN(t) || t <= 0 || t > 50) { showToast('溫度上限請填 0～50 之間的數字', 'warn'); return; }
+  if(isNaN(h) || h <= 0 || h > 100 || Math.round(h) !== h) { showToast('溼度上限請填 1～100 的整數', 'warn'); return; }
+  if(Math.round(t * 10) !== t * 10) { showToast('溫度上限最多一位小數', 'warn'); return; }
+  if(!/^\d{4}-\d{2}$/.test(from) || from < currentMonthKey()) { showToast('生效月份不正確', 'warn'); return; }
+  const before = limitsFor(c + '_' + key, from);
+  const hasLater = (Array.isArray(dept.limits) ? dept.limits : []).some(l => l.from > from);
+  if(before.t === t && before.h === h && (before.tReq !== false) === tReq && !!before.hReq === hReq && !hasLater) { showToast('設定沒有變更', 'warn'); return; }
+  const name = CAMPUS_LABEL[c] + '「' + deptName(dept) + '」';
+  const rq = (tr, hr) => `溫度超標原因${tr ? '必填' : '不必填'}、溼度超標原因${hr ? '必填' : '不必填'}`;
+  if(!confirm(`確定要把${name}改成：\n溫度 ≦${t}℃、溼度 ≦${h}%\n${rq(tReq, hReq)}\n\n從 ${from} 開始生效（原本 ≦${fmtLim(before.t)}℃、≦${fmtLim(before.h)}%，${rq(before.tReq !== false, !!before.hReq)}）。${from} 以前的月份不受影響。${hasLater ? '\n\n之後已排定的變更會一併取消。' : ''}`)) return;
+  adminRun(() => adminMutate(CFG_DEPTS_DOC, deptsDocDefault, doc => {
+    if(!doc.campuses) doc.campuses = JSON.parse(JSON.stringify(CAMPUS_DEPTS_DEFAULT));
+    if(!Array.isArray(doc.campuses[c]) || !doc.campuses[c].length) doc.campuses[c] = JSON.parse(JSON.stringify(CAMPUS_DEPTS_DEFAULT[c]));
+    const tg = doc.campuses[c].find(x => x.key === key);
+    if(!tg) throw userError('找不到這個地點（可能剛被其他管理員移除）');
+    const list = (Array.isArray(tg.limits) ? tg.limits : []).filter(l => l && l.from < from);
+    list.push({ from, t, h, tReq, hReq });
+    tg.limits = list;
+  }).then(applyDeptConfig), '溫溼度標準已儲存', `修改${name}溫溼度標準：≦${fmtLim(before.t)}℃／≦${fmtLim(before.h)}%（${rq(before.tReq !== false, !!before.hReq)}）→ ≦${t}℃／≦${h}%（${rq(tReq, hReq)}）（${from} 起）`)
+    .then(ok => { if(ok) { deptDraft = null; renderAdminPage(); } });
+}
+
 function renderAdminSince() {
   const box = document.getElementById('admSinceRows');
   if(!box) return;
   const today = todayYMD();
-  box.innerHTML = DEPT_CAMPUSES.map(c => {
-    const list = (CAMPUS_DEPTS[c] || []).filter(d => !d.until || d.until > today);
-    return `<div style="font-size:13px;font-weight:700;color:var(--gray-700);margin:8px 0 4px">${CAMPUS_LABEL_FULL[c]}</div>` + list.map(d => `
-      <div class="adm-row" style="margin-bottom:6px">
-        <span style="flex:1 1 160px;font-size:13px">${escHtml(deptName(d))}</span>
-        <input type="date" class="adm-input" id="admSince_${c}_${d.key}" value="${escHtml(d.since || '')}" max="${today}" style="flex:0 1 170px" aria-label="${escHtml(deptName(d))} 開始登記日期">
-        <button class="adm-btn ghost small" onclick="adminSaveSince('${c}','${d.key}')">儲存</button>
-      </div>`).join('');
+  const activeList = c => (CAMPUS_DEPTS[c] || []).filter(d => !d.until || d.until > today);
+  box.innerHTML = admCampusTabs('since', c => activeList(c).length, '處') + [ADM_TAB.since].map(c => {
+    const list = activeList(c);
+    return `<div class="camp-card camp-${c} adm-tab-grid" style="padding:4px 12px 10px">` + list.map(d => `
+      <div style="padding:7px 0;border-top:1px solid var(--gray-100)">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">${escHtml(deptName(d))}${d.since ? '' : '<span style="font-size:11px;font-weight:500;color:var(--gray-400)">（一直都要登記）</span>'}</div>
+        <div style="display:flex;gap:6px">
+          <input type="date" class="adm-input" id="admSince_${c}_${d.key}" value="${escHtml(d.since || '')}" max="${today}" style="flex:1 1 auto;min-width:0;padding:6px 8px" aria-label="${escHtml(deptName(d))} 開始登記日期">
+          <button class="adm-btn small" style="flex:0 0 auto" onclick="adminSaveSince('${c}','${d.key}')">儲存</button>
+        </div>
+      </div>`).join('') + (list.length ? '' : '<div class="adm-desc" style="margin:0">尚無登記地點</div>') + `</div>`;
   }).join('');
 }
 function adminSaveSince(c, key) {
@@ -5596,7 +5795,7 @@ async function renderAdminMail() {
   rows.innerHTML = ['douliu','huwei','store'].map(c => {
     const r = CAMPUS_ROLES[c] || {};
     return `<div class="mrow">
-      <span class="mname">${CAMPUS_LABEL_FULL[c]}　組長 ${escHtml(r.supervisorName || '—')}</span>
+      <span class="mname camp-${c}"><span class="camp-title">${CAMPUS_LABEL_FULL[c]}</span>　組長 ${escHtml(r.supervisorName || '—')}</span>
       <input class="adm-input" id="admMailTo_${c}" value="${escHtml(mailRecipient(cfg, c))}" aria-label="${CAMPUS_LABEL_FULL[c]}組長信箱">
     </div>`;
   }).join('');
@@ -5771,20 +5970,14 @@ function renderAdminRoles() {
     const warn = [];
     if(r.supervisorId && !people.some(s => s.id === r.supervisorId)) warn.push('組長');
     if(r.checkerId && !people.some(s => s.id === r.checkerId)) warn.push('週檢核者');
-    return `<div style="border:1px solid var(--gray-200);border-radius:10px;padding:10px 12px;margin-bottom:10px">
-      <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:8px">${CAMPUS_LABEL_FULL[c]}</div>
-      ${warn.length ? `<div class="adm-desc" style="color:var(--red);margin-bottom:8px">⚠️ 目前的${warn.join('、')}已不在${CAMPUS_LABEL[c]}員工名單中，請重新指定。</div>` : ''}
-      <div class="adm-row">
-        <label style="font-size:12px;font-weight:700;color:var(--gray-700);width:64px" for="admRoleSv_${c}">組長</label>
-        <select class="adm-select" id="admRoleSv_${c}" style="flex:1 1 200px">${opts(r.supervisorId)}</select>
-      </div>
-      <div class="adm-row" style="margin-top:8px">
-        <label style="font-size:12px;font-weight:700;color:var(--gray-700);width:64px" for="admRoleCk_${c}">週檢核者</label>
-        <select class="adm-select" id="admRoleCk_${c}" style="flex:1 1 200px">${opts(r.checkerId)}</select>
-      </div>
-      <div class="adm-row" style="margin-top:8px;justify-content:flex-end">
-        <button class="adm-btn small" onclick="adminSaveRoles('${c}')">儲存${CAMPUS_LABEL[c]}負責人</button>
-      </div>
+    return `<div class="adm-role-card camp-card camp-${c}">
+      <div class="adm-role-title camp-title">${CAMPUS_LABEL_FULL[c]}</div>
+      ${warn.length ? `<div class="adm-desc" style="color:var(--red);margin-bottom:6px">⚠️ 目前的${warn.join('、')}已不在${CAMPUS_LABEL[c]}員工名單中，請重新指定。</div>` : ''}
+      <label class="adm-role-label" for="admRoleSv_${c}">組長</label>
+      <select class="adm-select" id="admRoleSv_${c}">${opts(r.supervisorId)}</select>
+      <label class="adm-role-label" for="admRoleCk_${c}">週檢核者</label>
+      <select class="adm-select" id="admRoleCk_${c}">${opts(r.checkerId)}</select>
+      <button class="adm-btn small" style="margin-top:10px;width:100%" onclick="adminSaveRoles('${c}')">儲存${CAMPUS_LABEL[c]}負責人</button>
     </div>`;
   }).join('');
 }
